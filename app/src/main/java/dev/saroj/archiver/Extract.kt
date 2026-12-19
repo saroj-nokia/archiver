@@ -14,7 +14,7 @@ import java.io.File
 import java.io.OutputStream
 import java.io.RandomAccessFile
 
-private val nativeLibs by lazy {
+internal val nativeLibs by lazy {
     runCatching { System.loadLibrary("7-Zip-JBinding") } // the AAR may already load it
     SevenZip.initLoadedLibraries()
 }
@@ -23,7 +23,7 @@ private val nativeLibs by lazy {
  * Extracts every entry of [archive] into [to]. Throws on any failure; a folder this call created is removed again.
  * Existing files are never overwritten (see [uniqueDest]). shortcut: no size limit against zip bombs, add one with progress UI.
  */
-fun extractArchive(archive: File, to: File, password: String?) {
+fun extractArchive(archive: File, to: File, password: String?, indices: IntArray? = null) {
     nativeLibs
     val created = !to.exists()
     to.mkdirs()
@@ -31,7 +31,7 @@ fun extractArchive(archive: File, to: File, password: String?) {
         RandomAccessFile(archive, "r").use { raf ->
             SevenZip.openInArchive(null, RandomAccessFileInStream(raf), password).use { ia ->
                 val cb = Writer(ia, to, password, archive.nameWithoutExtension)
-                ia.extract(null, false, cb)
+                ia.extract(indices, false, cb)
                 cb.failure?.let { throw SevenZipException(it) }
             }
         }

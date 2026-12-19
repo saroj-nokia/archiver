@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -148,12 +149,14 @@ private sealed interface Dlg {
     data class Password(val f: File, val to: File, val err: String) : Dlg
     data class Install(val f: File) : Dlg
     data class OpenAs(val f: File) : Dlg
+    data class Create(val fs: List<File>) : Dlg
 }
 
 private sealed interface View {
     data class TextDoc(val f: File) : View
     data class Images(val fs: List<File>, val i: Int) : View
     data class Media(val f: File) : View
+    data class Archive(val f: File) : View
 }
 
 private val dateFmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -206,6 +209,24 @@ private fun Browser() {
 
     fun toggle(f: File) { sel = if (f in sel) sel - f else sel + f }
 
+    LaunchedEffect(Unit) { // previews of files opened from inside archives are temporary
+        withContext(Dispatchers.IO) { File(ctx.cacheDir, "preview").takeIf { it.exists() }?.rmTree() }
+    }
+
+    fun openFile(f: File) {
+        when (f.kind()) {
+            Kind.Archive -> viewer = View.Archive(f)
+            Kind.Apk, Kind.Bundle -> { viewer = null; dlg = Dlg.Install(f) }
+            Kind.Image -> {
+                val imgs = if (f.parentFile == dir) files.filter { it.kind() == Kind.Image } else listOf(f)
+                viewer = View.Images(imgs, imgs.indexOf(f).coerceAtLeast(0))
+            }
+            Kind.Video, Kind.Audio -> viewer = View.Media(f)
+            Kind.Text -> viewer = View.TextDoc(f)
+            Kind.Other -> { viewer = null; dlg = Dlg.OpenAs(f) }
+        }
+    }
+
     BackHandler(enabled = viewer == null && (sel.isNotEmpty() || query != null || dir != root)) {
         when {
             sel.isNotEmpty() -> sel = emptySet()
@@ -220,6 +241,7 @@ private fun Browser() {
             is View.TextDoc -> TextScreen(v.f) { viewer = null }
             is View.Images -> ImageScreen(v.fs, v.i) { viewer = null }
             is View.Media -> MediaScreen(v.f) { viewer = null }
+            is View.Archive -> ArchiveScreen(v.f, { viewer = null }) { openFile(it) }
         }
         return
     }
@@ -263,6 +285,7 @@ private fun Browser() {
                         if (sel.size == 1) IconButton({ dlg = Dlg.Rename(sel.first()) }) {
                             Icon(Icons.Default.DriveFileRenameOutline, "Rename")
                         }
+                        IconButton({ dlg = Dlg.Create(sel.toList()) }) { Icon(Icons.Default.Archive, "Add to archive") }
                         IconButton({ dlg = Dlg.Delete(sel.toList()) }) { Icon(Icons.Default.Delete, "Delete") }
                     } else {
                         if (query == null) IconButton({ query = "" }) { Icon(Icons.Default.Search, "Search") }
@@ -326,17 +349,7 @@ private fun Browser() {
                 when {
                     sel.isNotEmpty() -> toggle(f)
                     f.isDirectory -> { dir = f; query = null }
-                    else -> when (f.kind()) {
-                        Kind.Archive -> dlg = Dlg.Extract(f)
-                        Kind.Apk, Kind.Bundle -> dlg = Dlg.Install(f)
-                        Kind.Image -> {
-                            val imgs = files.filter { it.kind() == Kind.Image }
-                            viewer = View.Images(imgs, imgs.indexOf(f))
-                        }
-                        Kind.Video, Kind.Audio -> viewer = View.Media(f)
-                        Kind.Text -> viewer = View.TextDoc(f)
-                        Kind.Other -> dlg = Dlg.OpenAs(f)
-                    }
+                    else -> openFile(f)
                 }
             }
             if (grid) {
@@ -435,6 +448,24 @@ private fun Browser() {
             confirmButton = { TextButton({ dlg = null; viewer = View.TextDoc(d.f) }) { Text("As text") } },
             dismissButton = { TextButton({ dlg = null; openWith(ctx, d.f) }) { Text("Other app") } },
         )
+        is Dlg.Create -> CreateDialog(
+            d.fs.singleOrNull()?.nameWithoutExtension ?: dir.name.takeIf { dir != root } ?: "archive",
+            { dlg = null },
+        ) { name, fmt, level, pw ->
+            dlg = null
+            val target = dir
+            work {
+                require('/' !in name) { "Invalid name" }
+                val items = collectItems(d.fs) // before the output exists, so it can't include itself
+                val out = uniqueDest(target, if (name.endsWith(".${fmt.ext}", true)) name else "$name.${fmt.ext}")
+                try {
+                    createArchive(items, out, fmt, level, pw)
+                } catch (e: Throwable) {
+                    out.delete(); throw e
+                }
+                "Created ${out.name}"
+            }
+        }
         is Dlg.Password -> InputDialog(
             title = "Password needed?",
             label = "Password",
@@ -447,7 +478,7 @@ private fun Browser() {
 }
 
 @Composable
-private fun InputDialog(
+internal fun InputDialog(
     title: String,
     label: String,
     initial: String,
