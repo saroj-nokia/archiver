@@ -9,10 +9,8 @@ import net.sf.sevenzipjbinding.ISequentialOutStream
 import net.sf.sevenzipjbinding.PropID
 import net.sf.sevenzipjbinding.SevenZip
 import net.sf.sevenzipjbinding.SevenZipException
-import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 import java.io.File
 import java.io.OutputStream
-import java.io.RandomAccessFile
 
 internal val nativeLibs by lazy {
     runCatching { System.loadLibrary("7-Zip-JBinding") } // the AAR may already load it
@@ -24,16 +22,13 @@ internal val nativeLibs by lazy {
  * Existing files are never overwritten (see [uniqueDest]). shortcut: no size limit against zip bombs, add one with progress UI.
  */
 fun extractArchive(archive: File, to: File, password: String?, indices: IntArray? = null) {
-    nativeLibs
     val created = !to.exists()
     to.mkdirs()
     try {
-        RandomAccessFile(archive, "r").use { raf ->
-            SevenZip.openInArchive(null, RandomAccessFileInStream(raf), password).use { ia ->
-                val cb = Writer(ia, to, password, archive.nameWithoutExtension)
-                ia.extract(indices, false, cb)
-                cb.failure?.let { throw SevenZipException(it) }
-            }
+        withArchive(archive, password) { ia ->
+            val cb = Writer(ia, to, password, archive.nameWithoutExtension)
+            ia.extract(indices, false, cb)
+            cb.failure?.let { throw SevenZipException(it) }
         }
     } catch (e: Throwable) {
         if (created) to.rmTree()

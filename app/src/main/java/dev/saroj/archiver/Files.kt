@@ -11,9 +11,15 @@ import java.nio.file.attribute.BasicFileAttributes
 
 enum class SortBy { Name, Size, Date, Type }
 
-private val ARCHIVES = setOf("7z", "zip", "rar", "tar", "gz", "tgz", "bz2", "xz")
+private val ARCHIVES = setOf("7z", "zip", "rar", "tar", "gz", "tgz", "bz2", "xz", "001")
 
 fun File.isArchive() = isFile && extension.lowercase() in ARCHIVES
+
+/** Folder name to extract into: "a.7z" -> "a", "a.tar.gz" -> "a", "a.7z.001" -> "a". */
+fun File.stem(): String {
+    val n = if (isFirstVolume()) name.substringBeforeLast('.') else name
+    return n.substringBeforeLast('.').removeSuffix(".tar")
+}
 
 enum class Kind { Archive, Apk, Bundle, Image, Video, Audio, Text, Other }
 

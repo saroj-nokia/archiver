@@ -298,7 +298,7 @@ private fun Browser() {
             is View.TextDoc -> TextScreen(v.f) { viewer = null }
             is View.Images -> ImageScreen(v.fs, v.i) { viewer = null }
             is View.Media -> MediaScreen(v.f) { viewer = null }
-            is View.Archive -> ArchiveScreen(v.f, { viewer = null }) { openFile(it) }
+            is View.Archive -> ArchiveScreen(v.f, clip?.first, { viewer = null }) { openFile(it) }
             is View.Config -> SettingsScreen { viewer = null }
         }
         return
@@ -534,8 +534,7 @@ private fun Browser() {
             confirmButton = {
                 TextButton({
                     dlg = null
-                    val name = d.f.name.substringBeforeLast('.').removeSuffix(".tar")
-                    extract(d.f, uniqueDest(d.f.parentFile ?: root, name), null)
+                    extract(d.f, uniqueDest(d.f.parentFile ?: root, d.f.stem()), null)
                 }) { Text("Extract to folder") }
             },
             dismissButton = {
@@ -579,7 +578,7 @@ private fun Browser() {
         is Dlg.Create -> CreateDialog(
             d.fs.singleOrNull()?.nameWithoutExtension ?: dir.name.takeIf { dir != root } ?: "archive",
             { dlg = null },
-        ) { name, fmt, level, pw ->
+        ) { name, fmt, level, pw, split ->
             dlg = null
             val target = dir
             work {
@@ -587,7 +586,7 @@ private fun Browser() {
                 val items = collectItems(d.fs) // before the output exists, so it can't include itself
                 val out = uniqueDest(target, if (name.endsWith(".${fmt.ext}", true)) name else "$name.${fmt.ext}")
                 try {
-                    createArchive(items, out, fmt, level, pw)
+                    createArchive(items, out, fmt, level, pw, split)
                 } catch (e: Throwable) {
                     out.delete(); throw e
                 }

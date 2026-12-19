@@ -75,7 +75,7 @@ fun collectItems(selected: List<File>): List<Item> {
 }
 
 /** Writes [items] to [out]. Throws on failure; the caller deletes the partial file. */
-fun createArchive(items: List<Item>, out: File, fmt: Fmt, level: Int, password: String?) {
+fun createArchive(items: List<Item>, out: File, fmt: Fmt, level: Int, password: String?, splitMb: Int = 0) {
     nativeLibs
     val cb = Creator(items, password)
     RandomAccessFile(out, "rw").use { raf ->
@@ -93,9 +93,10 @@ fun createArchive(items: List<Item>, out: File, fmt: Fmt, level: Int, password: 
         }
     }
     cb.failure?.let { throw SevenZipException(it) }
+    if (splitMb > 0) splitFile(out, splitMb * 1024L * 1024L)
 }
 
-private class Creator(val items: List<Item>, val pw: String?) :
+internal class Creator(val items: List<Item>, val pw: String?, val keep: List<Int> = emptyList()) :
     IOutCreateCallback<IOutItemAllFormats>, ICryptoGetTextPassword {
     var failure: String? = null
     private var cur: RandomAccessFileInStream? = null
@@ -103,7 +104,8 @@ private class Creator(val items: List<Item>, val pw: String?) :
     fun closeCurrent() { runCatching { cur?.close() }; cur = null }
 
     override fun getItemInformation(index: Int, factory: OutItemFactory<IOutItemAllFormats>): IOutItemAllFormats {
-        val it = items[index]
+        if (index < keep.size) return factory.createOutItem(keep[index]) // untouched entry of the old archive
+        val it = items[index - keep.size]
         return factory.createOutItem().apply {
             setPropertyPath(it.path)
             setPropertyIsDir(it.isDir)
@@ -114,7 +116,8 @@ private class Creator(val items: List<Item>, val pw: String?) :
 
     override fun getStream(index: Int): ISequentialInStream? {
         closeCurrent()
-        val it = items[index]
+        if (index < keep.size) return null
+        val it = items[index - keep.size]
         if (it.isDir) return null
         return RandomAccessFileInStream(RandomAccessFile(it.file, "r")).also { s -> cur = s }
     }
@@ -130,11 +133,12 @@ private class Creator(val items: List<Item>, val pw: String?) :
 }
 
 @Composable
-fun CreateDialog(defaultName: String, onCancel: () -> Unit, onOk: (String, Fmt, Int, String?) -> Unit) {
+fun CreateDialog(defaultName: String, onCancel: () -> Unit, onOk: (String, Fmt, Int, String?, Int) -> Unit) {
     var name by remember { mutableStateOf(defaultName) }
     var fmt by remember { mutableStateOf(Fmt.SevenZ) }
     var level by remember { mutableIntStateOf(Prefs.level) }
     var pw by remember { mutableStateOf("") }
+    var split by remember { mutableIntStateOf(0) }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text("Create archive") },
@@ -143,6 +147,11 @@ fun CreateDialog(defaultName: String, onCancel: () -> Unit, onOk: (String, Fmt, 
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Fmt.entries.forEach { f -> FilterChip(fmt == f, { fmt = f }, label = { Text(f.label) }) }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "No split", 100 to "100 MB", 700 to "700 MB", 1024 to "1 GB", 4000 to "4 GB").forEach { (m, t) ->
+                        FilterChip(split == m, { split = m }, label = { Text(t) })
+                    }
                 }
                 if (fmt != Fmt.Tar) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,7 +170,7 @@ fun CreateDialog(defaultName: String, onCancel: () -> Unit, onOk: (String, Fmt, 
             }
         },
         confirmButton = {
-            TextButton({ onOk(name.trim(), fmt, level, if (fmt == Fmt.Tar) null else pw.ifEmpty { null }) }, enabled = name.isNotBlank()) {
+            TextButton({ onOk(name.trim(), fmt, level, if (fmt == Fmt.Tar) null else pw.ifEmpty { null }, split) }, enabled = name.isNotBlank()) {
                 Text("Create")
             }
         },

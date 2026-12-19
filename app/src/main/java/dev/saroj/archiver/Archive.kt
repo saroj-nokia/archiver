@@ -14,13 +14,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +43,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,28 +57,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.sf.sevenzipjbinding.PropID
-import net.sf.sevenzipjbinding.SevenZip
-import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
 import java.io.File
-import java.io.RandomAccessFile
 import java.util.Date
 
 class ArcEntry(val index: Int, val path: String, val isDir: Boolean, val size: Long, val time: Date?)
 
 /** Reads the entry list without extracting anything. Throws if the archive needs a password to open. */
 fun listArchive(archive: File, password: String?): List<ArcEntry> {
-    nativeLibs
-    return RandomAccessFile(archive, "r").use { raf ->
-        SevenZip.openInArchive(null, RandomAccessFileInStream(raf), password).use { ia ->
-            (0 until ia.numberOfItems).map { i ->
-                val p = (ia.getStringProperty(i, PropID.PATH) ?: archive.nameWithoutExtension)
-                    .replace('\\', '/').trim('/')
-                ArcEntry(
-                    i, p, ia.getProperty(i, PropID.IS_FOLDER) == true,
-                    (ia.getProperty(i, PropID.SIZE) as? Long) ?: 0L,
-                    ia.getProperty(i, PropID.LAST_MODIFICATION_TIME) as? Date,
-                )
-            }
+    return withArchive(archive, password) { ia ->
+        (0 until ia.numberOfItems).map { i ->
+            val p = (ia.getStringProperty(i, PropID.PATH) ?: archive.nameWithoutExtension)
+                .replace('\\', '/').trim('/')
+            ArcEntry(
+                i, p, ia.getProperty(i, PropID.IS_FOLDER) == true,
+                (ia.getProperty(i, PropID.SIZE) as? Long) ?: 0L,
+                ia.getProperty(i, PropID.LAST_MODIFICATION_TIME) as? Date,
+            )
         }
     }
 }
@@ -95,7 +96,7 @@ private fun children(entries: List<ArcEntry>, cur: String): List<Node> {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun ArchiveScreen(archive: File, onClose: () -> Unit, onOpen: (File) -> Unit) {
+fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen: (File) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -107,8 +108,11 @@ fun ArchiveScreen(archive: File, onClose: () -> Unit, onOpen: (File) -> Unit) {
     var sel by remember { mutableStateOf(emptySet<String>()) }
     var busy by remember { mutableStateOf(false) }
     var askExtract by remember { mutableStateOf(false) }
+    var askDelete by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(archive, pw) {
+    LaunchedEffect(archive, pw, reload) {
         withContext(Dispatchers.IO) { runCatching { listArchive(archive, pw) } }
             .fold({ entries = it; askPw = null }, { askPw = it.message ?: "Can't open this archive" })
     }
@@ -123,7 +127,7 @@ fun ArchiveScreen(archive: File, onClose: () -> Unit, onOpen: (File) -> Unit) {
             busy = true
             val r = withContext(Dispatchers.IO) { runCatching(op) }
             busy = false
-            r.onSuccess { sel = emptySet(); snack.showSnackbar(it) }
+            r.onSuccess { sel = emptySet(); reload++; snack.showSnackbar(it) }
                 .onFailure { askPw = it.message ?: "Failed"; retry = { run(op) } }
         }
     }
@@ -167,8 +171,29 @@ fun ArchiveScreen(archive: File, onClose: () -> Unit, onOpen: (File) -> Unit) {
                     else IconButton({ up() }) { Icon(if (cur.isEmpty()) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
                 actions = {
-                    if (entries != null) IconButton({ askExtract = true }) { Icon(Icons.Default.Unarchive, "Extract") }
+                    if (entries != null) {
+                        if (sel.isNotEmpty()) IconButton({ askDelete = true }) { Icon(Icons.Default.Delete, "Delete from archive") }
+                        IconButton({ askExtract = true }) { Icon(Icons.Default.Unarchive, "Extract") }
+                        IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(text = { Text("Test archive") }, onClick = { menu = false; run { testArchive(archive, pw) } })
+                        }
+                    }
                 },
+            )
+        },
+        floatingActionButton = {
+            if (!clip.isNullOrEmpty() && entries != null) ExtendedFloatingActionButton(
+                onClick = {
+                    val at = cur
+                    run {
+                        val items = collectItems(clip).map { Item(it.file, if (at.isEmpty()) it.path else "$at/${it.path}", it.isDir) }
+                        updateArchive(archive, pw, emptySet(), items)
+                        "Added ${clip.size} item(s)"
+                    }
+                },
+                icon = { Icon(Icons.Default.Add, null) },
+                text = { Text("Add ${clip.size} here") },
             )
         },
     ) { pad ->
@@ -205,13 +230,26 @@ fun ArchiveScreen(archive: File, onClose: () -> Unit, onOpen: (File) -> Unit) {
         }
     }
 
+    if (askDelete) AlertDialog(
+        onDismissRequest = { askDelete = false },
+        title = { Text("Delete ${sel.size} item(s) from the archive?") },
+        text = { Text("The archive is rewritten without them. This can't be undone.") },
+        confirmButton = {
+            TextButton({
+                askDelete = false
+                val gone = indices(sel)?.toSet().orEmpty()
+                run { updateArchive(archive, pw, gone, emptyList()); "Deleted from archive" }
+            }) { Text("Delete") }
+        },
+        dismissButton = { TextButton({ askDelete = false }) { Text("Cancel") } },
+    )
     if (askExtract) AlertDialog(
         onDismissRequest = { askExtract = false },
         title = { Text(if (sel.isEmpty()) "Extract everything?" else "Extract ${sel.size} item(s)?") },
         confirmButton = {
             TextButton({
                 askExtract = false
-                extractTo(uniqueDest(archive.parentFile!!, archive.name.substringBeforeLast('.').removeSuffix(".tar")))
+                extractTo(uniqueDest(archive.parentFile!!, archive.stem()))
             }) { Text("To folder") }
         },
         dismissButton = { TextButton({ askExtract = false; extractTo(archive.parentFile!!) }) { Text("Here") } },
