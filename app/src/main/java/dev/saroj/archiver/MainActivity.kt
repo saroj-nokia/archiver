@@ -184,6 +184,7 @@ private sealed interface View {
     data class Media(val f: File) : View
     data class Archive(val f: File) : View
     data object Config : View
+    data object Priv : View
 }
 
 private val dateFmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -300,6 +301,7 @@ private fun Browser() {
             is View.Media -> MediaScreen(v.f) { viewer = null }
             is View.Archive -> ArchiveScreen(v.f, clip?.first, { viewer = null }) { openFile(it) }
             is View.Config -> SettingsScreen { viewer = null }
+            is View.Priv -> PrivScreen(dir, clip?.first) { viewer = null }
         }
         return
     }
@@ -341,6 +343,13 @@ private fun Browser() {
                         icon = { Icon(Icons.Default.Star, null) },
                         selected = false,
                         onClick = { Prefs.putFavorites(Prefs.favorites + dir.path) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Android/data, root, Shizuku") },
+                        icon = { Icon(Icons.Default.Folder, null) },
+                        selected = false,
+                        onClick = { viewer = View.Priv; scope.launch { drawer.close() } },
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     NavigationDrawerItem(
