@@ -6,6 +6,7 @@ import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.provider.Settings
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
@@ -14,6 +15,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -34,7 +39,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.SdCard
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Settings as SettingsIcon
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -52,7 +63,15 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -107,9 +126,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Prefs.init(applicationContext)
         setContent {
             val ctx = LocalContext.current
-            val scheme = if (isSystemInDarkTheme()) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+            val dark = when (Prefs.theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+            val scheme = when {
+                Prefs.dynamic && dark -> dynamicDarkColorScheme(ctx)
+                Prefs.dynamic -> dynamicLightColorScheme(ctx)
+                dark -> darkColorScheme()
+                else -> lightColorScheme()
+            }
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { if (granted) Browser() else NeedAccess() }
             }
@@ -157,6 +183,7 @@ private sealed interface View {
     data class Images(val fs: List<File>, val i: Int) : View
     data class Media(val f: File) : View
     data class Archive(val f: File) : View
+    data object Config : View
 }
 
 private val dateFmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -170,10 +197,21 @@ private fun Browser() {
     val snack = remember { SnackbarHostState() }
     val root = remember { Environment.getExternalStorageDirectory() }
     var dir by remember { mutableStateOf(root) }
-    var sort by remember { mutableStateOf(SortBy.Name) }
-    var desc by remember { mutableStateOf(false) }
-    var grid by remember { mutableStateOf(false) }
-    var hidden by remember { mutableStateOf(false) }
+    var sort by remember { mutableStateOf(Prefs.sort) }
+    var desc by remember { mutableStateOf(Prefs.desc) }
+    var grid by remember { mutableStateOf(Prefs.grid) }
+    var hidden by remember { mutableStateOf(Prefs.hidden) }
+    var tabs by remember { mutableStateOf(listOf(root)) }
+    var active by remember { mutableIntStateOf(0) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val vols = remember(drawer.targetValue) {
+        ctx.getSystemService(StorageManager::class.java).storageVolumes
+            .filter { it.state == Environment.MEDIA_MOUNTED }
+            .mapNotNull { v -> v.directory?.let { (if (v.isPrimary) "Internal storage" else v.getDescription(ctx)) to it } }
+    }
+    val vroot = vols.map { it.second }.filter { dir.path == it.path || dir.path.startsWith(it.path + "/") }
+        .maxByOrNull { it.path.length } ?: root
+    val vname = vols.firstOrNull { it.second == vroot }?.first ?: "Storage"
     var query by remember { mutableStateOf<String?>(null) }
     var sel by remember { mutableStateOf(emptySet<File>()) }
     var clip by remember { mutableStateOf<Pair<List<File>, Boolean>?>(null) } // files, isCut
@@ -182,6 +220,8 @@ private fun Browser() {
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var files by remember { mutableStateOf(emptyList<File>()) }
+
+    LaunchedEffect(sort, desc, grid, hidden) { Prefs.saveBrowse(sort, desc, grid, hidden) }
 
     LaunchedEffect(dir, sort, desc, hidden, query, tick) {
         files = withContext(Dispatchers.IO) { dir.sortedChildren(sort, desc, hidden, query.orEmpty()) }
@@ -209,6 +249,22 @@ private fun Browser() {
 
     fun toggle(f: File) { sel = if (f in sel) sel - f else sel + f }
 
+    fun switchTo(i: Int) {
+        val l = tabs.toMutableList(); l[active] = dir
+        tabs = l; active = i; dir = l[i]; sel = emptySet(); query = null
+    }
+
+    fun newTab() {
+        val l = tabs.toMutableList(); l[active] = dir; l.add(dir)
+        tabs = l; active = l.lastIndex; sel = emptySet()
+    }
+
+    fun closeTab(i: Int) {
+        val l = tabs.toMutableList(); l[active] = dir; l.removeAt(i)
+        val a = if (i < active) active - 1 else minOf(active, l.lastIndex)
+        tabs = l; active = a; dir = l[a]; sel = emptySet(); query = null
+    }
+
     LaunchedEffect(Unit) { // previews of files opened from inside archives are temporary
         withContext(Dispatchers.IO) { File(ctx.cacheDir, "preview").takeIf { it.exists() }?.rmTree() }
     }
@@ -227,11 +283,12 @@ private fun Browser() {
         }
     }
 
-    BackHandler(enabled = viewer == null && (sel.isNotEmpty() || query != null || dir != root)) {
+    BackHandler(enabled = viewer == null && (drawer.isOpen || sel.isNotEmpty() || query != null || dir != vroot)) {
         when {
+            drawer.isOpen -> scope.launch { drawer.close() }
             sel.isNotEmpty() -> sel = emptySet()
             query != null -> query = null
-            else -> dir = dir.parentFile ?: root
+            else -> dir = dir.parentFile ?: vroot
         }
     }
 
@@ -242,10 +299,61 @@ private fun Browser() {
             is View.Images -> ImageScreen(v.fs, v.i) { viewer = null }
             is View.Media -> MediaScreen(v.f) { viewer = null }
             is View.Archive -> ArchiveScreen(v.f, { viewer = null }) { openFile(it) }
+            is View.Config -> SettingsScreen { viewer = null }
         }
         return
     }
 
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Storage", Modifier.padding(horizontal = 28.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
+                    vols.forEach { (name, f) ->
+                        NavigationDrawerItem(
+                            label = { Text(name) },
+                            icon = { Icon(if (f == root) Icons.Default.PhoneAndroid else Icons.Default.SdCard, null) },
+                            selected = f == vroot && dir == vroot,
+                            onClick = { dir = f; query = null; sel = emptySet(); scope.launch { drawer.close() } },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                    Text("Favorites", Modifier.padding(horizontal = 28.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
+                    Prefs.favorites.forEach { path ->
+                        NavigationDrawerItem(
+                            label = { Text(File(path).name.ifEmpty { path }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            icon = { Icon(Icons.Default.Folder, null) },
+                            badge = {
+                                IconButton({ Prefs.setFavorites(Prefs.favorites - path) }) { Icon(Icons.Default.Close, "Remove favorite") }
+                            },
+                            selected = false,
+                            onClick = {
+                                val f = File(path)
+                                if (f.isDirectory) { dir = f; query = null; sel = emptySet() } else work { "$path no longer exists" }
+                                scope.launch { drawer.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                    if (dir.path !in Prefs.favorites) NavigationDrawerItem(
+                        label = { Text("Add this folder") },
+                        icon = { Icon(Icons.Default.Star, null) },
+                        selected = false,
+                        onClick = { Prefs.setFavorites(Prefs.favorites + dir.path) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Settings") },
+                        icon = { Icon(Icons.Default.SettingsIcon, null) },
+                        selected = false,
+                        onClick = { viewer = View.Config; scope.launch { drawer.close() } },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+                    )
+                }
+            }
+        },
+    ) {
     Scaffold(
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
@@ -265,16 +373,17 @@ private fun Browser() {
                                 unfocusedIndicatorColor = Color.Transparent,
                             ),
                         )
-                        else -> Text(if (dir == root) "Internal storage" else dir.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        else -> Text(if (dir == vroot) vname else dir.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 navigationIcon = {
                     when {
                         sel.isNotEmpty() -> IconButton({ sel = emptySet() }) { Icon(Icons.Default.Close, "Clear selection") }
                         query != null -> IconButton({ query = null }) { Icon(Icons.Default.Close, "Close search") }
-                        dir != root -> IconButton({ dir = dir.parentFile ?: root }) {
+                        dir != vroot -> IconButton({ dir = dir.parentFile ?: vroot }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Up")
                         }
+                        else -> IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Menu") }
                     }
                 },
                 actions = {
@@ -344,6 +453,24 @@ private fun Browser() {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEachIndexed { i, t ->
+                    val d = if (i == active) dir else t
+                    FilterChip(
+                        selected = i == active,
+                        onClick = { if (i != active) switchTo(i) },
+                        label = { Text(if (d == root) "Internal" else d.name.ifEmpty { "/" }, maxLines = 1) },
+                        trailingIcon = if (tabs.size > 1) {
+                            { Icon(Icons.Default.Close, "Close tab", Modifier.size(18.dp).clickable { closeTab(i) }) }
+                        } else null,
+                    )
+                }
+                IconButton({ newTab() }) { Icon(Icons.Default.Add, "New tab") }
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             val onOpen: (File) -> Unit = { f ->
                 when {
@@ -365,6 +492,7 @@ private fun Browser() {
                 Text("Nothing here", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center)
             }
         }
+    }
     }
 
     when (val d = dlg) {

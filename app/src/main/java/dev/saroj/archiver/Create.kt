@@ -26,6 +26,7 @@ import net.sf.sevenzipjbinding.IOutCreateCallback
 import net.sf.sevenzipjbinding.IOutFeatureSetEncryptHeader
 import net.sf.sevenzipjbinding.IOutFeatureSetLevel
 import net.sf.sevenzipjbinding.IOutFeatureSetSolid
+import net.sf.sevenzipjbinding.IOutFeatureSetThreadCount
 import net.sf.sevenzipjbinding.IOutItemAllFormats
 import net.sf.sevenzipjbinding.ISequentialInStream
 import net.sf.sevenzipjbinding.SevenZip
@@ -82,6 +83,7 @@ fun createArchive(items: List<Item>, out: File, fmt: Fmt, level: Int, password: 
         try {
             (a as? IOutFeatureSetLevel)?.setLevel(level)
             (a as? IOutFeatureSetSolid)?.setSolid(true)
+            if (Prefs.threads > 0) (a as? IOutFeatureSetThreadCount)?.setThreadCount(Prefs.threads)
             if (password != null) (a as? IOutFeatureSetEncryptHeader)?.setHeaderEncryption(true)
             raf.setLength(0)
             a.createArchive(RandomAccessFileOutStream(raf), items.size, cb)
@@ -131,7 +133,7 @@ private class Creator(val items: List<Item>, val pw: String?) :
 fun CreateDialog(defaultName: String, onCancel: () -> Unit, onOk: (String, Fmt, Int, String?) -> Unit) {
     var name by remember { mutableStateOf(defaultName) }
     var fmt by remember { mutableStateOf(Fmt.SevenZ) }
-    var level by remember { mutableIntStateOf(5) }
+    var level by remember { mutableIntStateOf(Prefs.level) }
     var pw by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onCancel,
