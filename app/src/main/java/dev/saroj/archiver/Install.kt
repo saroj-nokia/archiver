@@ -1,0 +1,86 @@
+package dev.saroj.archiver
+
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
+import android.webkit.MimeTypeMap
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+
+private val ALL_ABIS = setOf("arm64_v8a", "armeabi_v7a", "armeabi", "x86", "x86_64", "mips", "mips64")
+
+/** Picks the .apk entries to install: bundletool "splits/", else everything except "standalones/"; other-ABI splits are dropped. */
+private fun wanted(all: List<ZipEntry>): List<ZipEntry> {
+    val apks = all.filter { !it.isDirectory && it.name.endsWith(".apk", ignoreCase = true) }
+    val splits = apks.filter { it.name.startsWith("splits/") }
+    val pool = splits.ifEmpty { apks.filter { !it.name.startsWith("standalones/") }.ifEmpty { apks } }
+    val mine = Build.SUPPORTED_ABIS.map { it.replace('-', '_') }.toSet()
+    return pool.filter { e ->
+        val tokens = e.name.substringAfterLast('/').removeSuffix(".apk").split('.', '-')
+        tokens.none { it in ALL_ABIS && it !in mine }
+    }
+}
+
+/**
+ * Installs a plain .apk, or a split bundle (.apks/.xapk/.apkm) as ONE session, then asks the system to confirm.
+ * The result arrives in [InstallReceiver]. shortcut: .xapk OBB expansion files are not copied; add if a user needs them.
+ */
+fun installPackage(ctx: Context, f: File) {
+    val pi = ctx.packageManager.packageInstaller
+    val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+    try {
+        pi.openSession(id).use { s ->
+            fun add(name: String, size: Long, src: java.io.InputStream) =
+                s.openWrite(name, 0, size).use { o -> src.use { it.copyTo(o) }; s.fsync(o) }
+            if (f.extension.lowercase() == "apk") {
+                add("base.apk", f.length(), f.inputStream())
+            } else {
+                ZipFile(f).use { z ->
+                    val use = wanted(z.entries().toList())
+                    require(use.isNotEmpty()) { "No APK files found inside ${f.name}" }
+                    require(use.map { it.name.substringAfterLast('/') }.toSet().size == use.size) { "Bundle has duplicate APK names" }
+                    use.forEach { add(it.name.substringAfterLast('/'), it.size, z.getInputStream(it)) }
+                }
+            }
+            val result = PendingIntent.getBroadcast(
+                ctx, id, Intent(ctx, InstallReceiver::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            s.commit(result.intentSender)
+        }
+    } catch (e: Throwable) {
+        pi.abandonSession(id); throw e
+    }
+}
+
+class InstallReceiver : BroadcastReceiver() {
+    @Suppress("DEPRECATION")
+    override fun onReceive(c: Context, i: Intent) {
+        when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION ->
+                i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            PackageInstaller.STATUS_SUCCESS -> Toast.makeText(c, "Installed", Toast.LENGTH_SHORT).show()
+            else -> Toast.makeText(
+                c, "Install failed: ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}", Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+}
+
+/** Hands a file to another app (audio/PDF/anything we have no viewer for). */
+fun openWith(ctx: Context, f: File) {
+    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
+    val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        ctx.startActivity(Intent.createChooser(view, f.name))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(ctx, "No app can open this file", Toast.LENGTH_SHORT).show()
+    }
+}

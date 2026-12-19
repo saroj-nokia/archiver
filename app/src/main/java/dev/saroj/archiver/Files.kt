@@ -15,6 +15,28 @@ private val ARCHIVES = setOf("7z", "zip", "rar", "tar", "gz", "tgz", "bz2", "xz"
 
 fun File.isArchive() = isFile && extension.lowercase() in ARCHIVES
 
+enum class Kind { Archive, Apk, Bundle, Image, Video, Audio, Text, Other }
+
+private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
+private val VIDEOS = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "ts", "m4v")
+private val AUDIOS = setOf("mp3", "m4a", "aac", "ogg", "opus", "flac", "wav")
+private val TEXTS = setOf(
+    "txt", "log", "md", "json", "xml", "html", "htm", "css", "js", "kt", "java", "py", "sh", "c", "cpp", "h", "hpp",
+    "ini", "conf", "cfg", "properties", "csv", "yml", "yaml", "gradle", "kts", "toml", "smali", "prop", "rc", "mk", "bp",
+    "sql", "mod", "dts", "dtsi", "te", "fstab", "cil", "json5", "tsv",
+)
+
+fun File.kind(): Kind = when (extension.lowercase()) {
+    "apk" -> Kind.Apk
+    "apks", "xapk", "apkm" -> Kind.Bundle
+    in ARCHIVES -> Kind.Archive
+    in IMAGES -> Kind.Image
+    in VIDEOS -> Kind.Video
+    in AUDIOS -> Kind.Audio
+    in TEXTS -> Kind.Text
+    else -> Kind.Other
+}
+
 fun File.sortedChildren(sort: SortBy, desc: Boolean, hidden: Boolean, query: String): List<File> {
     val all = listFiles()?.filter { (hidden || !it.isHidden) && it.name.contains(query, ignoreCase = true) }
         ?: return emptyList()

@@ -1,6 +1,8 @@
 package dev.saroj.archiver
 
 import android.content.Intent
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -144,6 +146,14 @@ private sealed interface Dlg {
     data object NewFolder : Dlg
     data class Extract(val f: File) : Dlg
     data class Password(val f: File, val to: File, val err: String) : Dlg
+    data class Install(val f: File) : Dlg
+    data class OpenAs(val f: File) : Dlg
+}
+
+private sealed interface View {
+    data class TextDoc(val f: File) : View
+    data class Images(val fs: List<File>, val i: Int) : View
+    data class Media(val f: File) : View
 }
 
 private val dateFmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -152,6 +162,8 @@ private val dateFmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateForma
 @Composable
 private fun Browser() {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var viewer by remember { mutableStateOf<View?>(null) }
     val snack = remember { SnackbarHostState() }
     val root = remember { Environment.getExternalStorageDirectory() }
     var dir by remember { mutableStateOf(root) }
@@ -194,12 +206,22 @@ private fun Browser() {
 
     fun toggle(f: File) { sel = if (f in sel) sel - f else sel + f }
 
-    BackHandler(enabled = sel.isNotEmpty() || query != null || dir != root) {
+    BackHandler(enabled = viewer == null && (sel.isNotEmpty() || query != null || dir != root)) {
         when {
             sel.isNotEmpty() -> sel = emptySet()
             query != null -> query = null
             else -> dir = dir.parentFile ?: root
         }
+    }
+
+    val v = viewer
+    if (v != null) {
+        when (v) {
+            is View.TextDoc -> TextScreen(v.f) { viewer = null }
+            is View.Images -> ImageScreen(v.fs, v.i) { viewer = null }
+            is View.Media -> MediaScreen(v.f) { viewer = null }
+        }
+        return
     }
 
     Scaffold(
@@ -304,8 +326,17 @@ private fun Browser() {
                 when {
                     sel.isNotEmpty() -> toggle(f)
                     f.isDirectory -> { dir = f; query = null }
-                    f.isArchive() -> dlg = Dlg.Extract(f)
-                    else -> work { "No viewer yet for ${f.name}" }
+                    else -> when (f.kind()) {
+                        Kind.Archive -> dlg = Dlg.Extract(f)
+                        Kind.Apk, Kind.Bundle -> dlg = Dlg.Install(f)
+                        Kind.Image -> {
+                            val imgs = files.filter { it.kind() == Kind.Image }
+                            viewer = View.Images(imgs, imgs.indexOf(f))
+                        }
+                        Kind.Video, Kind.Audio -> viewer = View.Media(f)
+                        Kind.Text -> viewer = View.TextDoc(f)
+                        Kind.Other -> dlg = Dlg.OpenAs(f)
+                    }
                 }
             }
             if (grid) {
@@ -370,6 +401,40 @@ private fun Browser() {
                 TextButton({ dlg = null; extract(d.f, d.f.parentFile ?: root, null) }) { Text("Extract here") }
             },
         )
+        is Dlg.Install -> {
+            val info = remember(d.f) {
+                if (d.f.kind() == Kind.Apk) {
+                    ctx.packageManager.getPackageArchiveInfo(d.f.path, 0)?.let { "${it.packageName} ${it.versionName.orEmpty()}" }
+                } else "Split bundle: all matching parts are installed together"
+            }
+            AlertDialog(
+                onDismissRequest = { dlg = null },
+                title = { Text("Install ${d.f.name}?") },
+                text = { Text(info ?: "Package details unavailable") },
+                confirmButton = {
+                    TextButton({
+                        dlg = null
+                        if (!ctx.packageManager.canRequestPackageInstalls()) {
+                            ctx.startActivity(
+                                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")),
+                            )
+                            work { "Allow installs for Archiver, then tap the file again" }
+                        } else work { installPackage(ctx, d.f); "Confirm on the system install screen" }
+                    }) { Text("Install") }
+                },
+                dismissButton = {
+                    if (d.f.kind() == Kind.Bundle) TextButton({ dlg = Dlg.Extract(d.f) }) { Text("Extract") }
+                    else TextButton({ dlg = null }) { Text("Cancel") }
+                },
+            )
+        }
+        is Dlg.OpenAs -> AlertDialog(
+            onDismissRequest = { dlg = null },
+            title = { Text(d.f.name) },
+            text = { Text("No built-in viewer for this type.") },
+            confirmButton = { TextButton({ dlg = null; viewer = View.TextDoc(d.f) }) { Text("As text") } },
+            dismissButton = { TextButton({ dlg = null; openWith(ctx, d.f) }) { Text("Other app") } },
+        )
         is Dlg.Password -> InputDialog(
             title = "Password needed?",
             label = "Password",
@@ -419,9 +484,10 @@ private fun Entry(f: File, picked: Boolean, grid: Boolean, onClick: () -> Unit, 
     val icon = when {
         picked -> Icons.Default.Check
         f.isDirectory -> Icons.Default.Folder
-        f.isArchive() -> Icons.Default.FolderZip
+        f.isArchive() || f.kind() == Kind.Bundle -> Icons.Default.FolderZip
         else -> Icons.Default.Description
     }
+    val thumb = !picked && f.kind().let { it == Kind.Image || it == Kind.Video }
     val tint = if (f.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val bg = if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     if (grid) {
@@ -430,7 +496,9 @@ private fun Entry(f: File, picked: Boolean, grid: Boolean, onClick: () -> Unit, 
                 .combinedClickable(onClick = onClick, onLongClick = onPick).padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(icon, null, Modifier.size(40.dp), tint)
+            if (thumb) {
+                AsyncImage(f, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+            } else Icon(icon, null, Modifier.size(40.dp), tint)
             Text(
                 f.name, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelMedium,
@@ -442,7 +510,15 @@ private fun Entry(f: File, picked: Boolean, grid: Boolean, onClick: () -> Unit, 
         ListItem(
             modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onPick),
             colors = ListItemDefaults.colors(containerColor = bg),
-            leadingContent = { Icon(icon, null, Modifier.size(28.dp).clickable(onClick = onPick), tint) },
+            leadingContent = {
+                if (thumb) {
+                    AsyncImage(
+                        f, null,
+                        Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onPick),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else Icon(icon, null, Modifier.size(28.dp).clickable(onClick = onPick), tint)
+            },
             headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
                 Text(if (f.isDirectory) date else "${Formatter.formatShortFileSize(ctx, f.length())} · $date")
