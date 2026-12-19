@@ -39,6 +39,7 @@ jobs:
           apk=$(ls app/build/outputs/apk/debug/*.apk)
           mkdir x && unzip -q "$apk" 'lib/*' -d x
           bad=0
+          [ -n "$(find x -name '*.so')" ] || { echo "::error title=16KB::no native libs found in APK"; exit 1; }
           for so in $(find x -name '*.so'); do
             a=$(readelf -lW "$so" | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')
             echo "$so LOAD align: $a"
