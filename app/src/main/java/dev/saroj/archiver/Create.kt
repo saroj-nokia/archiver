@@ -26,7 +26,7 @@ import net.sf.sevenzipjbinding.IOutCreateCallback
 import net.sf.sevenzipjbinding.IOutFeatureSetEncryptHeader
 import net.sf.sevenzipjbinding.IOutFeatureSetLevel
 import net.sf.sevenzipjbinding.IOutFeatureSetSolid
-import net.sf.sevenzipjbinding.IOutFeatureSetThreadCount
+import net.sf.sevenzipjbinding.IOutFeatureSetMultithreading
 import net.sf.sevenzipjbinding.IOutItemAllFormats
 import net.sf.sevenzipjbinding.ISequentialInStream
 import net.sf.sevenzipjbinding.SevenZip
@@ -83,7 +83,7 @@ fun createArchive(items: List<Item>, out: File, fmt: Fmt, level: Int, password: 
         try {
             (a as? IOutFeatureSetLevel)?.setLevel(level)
             (a as? IOutFeatureSetSolid)?.setSolid(true)
-            if (Prefs.threads > 0) (a as? IOutFeatureSetThreadCount)?.setThreadCount(Prefs.threads)
+            if (Prefs.threads > 0) (a as? IOutFeatureSetMultithreading)?.setThreadCount(Prefs.threads)
             if (password != null) (a as? IOutFeatureSetEncryptHeader)?.setHeaderEncryption(true)
             raf.setLength(0)
             a.createArchive(RandomAccessFileOutStream(raf), items.size, cb)
