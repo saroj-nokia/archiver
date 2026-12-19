@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import net.sf.sevenzipjbinding.ArchiveFormat
 import net.sf.sevenzipjbinding.ICryptoGetTextPassword
 import net.sf.sevenzipjbinding.IOutCreateCallback
-import net.sf.sevenzipjbinding.IOutFeatureSetHeaderEncryption
+import net.sf.sevenzipjbinding.IOutFeatureSetEncryptHeader
 import net.sf.sevenzipjbinding.IOutFeatureSetLevel
 import net.sf.sevenzipjbinding.IOutFeatureSetSolid
 import net.sf.sevenzipjbinding.IOutItemAllFormats
@@ -82,7 +82,7 @@ fun createArchive(items: List<Item>, out: File, fmt: Fmt, level: Int, password: 
         try {
             (a as? IOutFeatureSetLevel)?.setLevel(level)
             (a as? IOutFeatureSetSolid)?.setSolid(true)
-            if (password != null) (a as? IOutFeatureSetHeaderEncryption)?.setHeaderEncryption(true)
+            if (password != null) (a as? IOutFeatureSetEncryptHeader)?.setHeaderEncryption(true)
             raf.setLength(0)
             a.createArchive(RandomAccessFileOutStream(raf), items.size, cb)
         } finally {
