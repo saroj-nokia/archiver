@@ -1,0 +1,49 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+
+      - name: Build debug APK
+        shell: bash
+        run: gradle --no-daemon :app:assembleDebug 2>&1 | tee build.log
+
+      - name: Show build errors as annotations
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error title=kotlin::$(grep -E '^e: ' build.log | head -12 | sed 's#.*/src/main/java/##' | tr '\n' '|')"
+          echo "::error title=gradle::$(grep -A6 'What went wrong' build.log | head -10 | tr '\n' '|')"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archiver-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+      # Fails the build if any native library is not ready for 16KB memory pages.
+      - name: Check 16KB page alignment
+        shell: bash
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk)
+          mkdir x && unzip -q "$apk" 'lib/*' -d x
+          bad=0
+          for so in $(find x -name '*.so'); do
+            a=$(readelf -lW "$so" | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')
+            echo "$so LOAD align: $a"
+            for v in $a; do [ $((v)) -ge 16384 ] || bad=1; done
+          done
+          zipalign=$(ls $ANDROID_HOME/build-tools/*/zipalign | tail -1)
+          "$zipalign" -c -P 16 4 "$apk" && echo "zip aligned for 16KB" || bad=1
+          if [ $bad = 1 ]; then echo "::error title=16KB::native libs are not 16KB aligned (see log)"; exit 1; fi
