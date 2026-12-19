@@ -50,18 +50,18 @@ fun SettingsScreen(onClose: () -> Unit) {
             Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Choice("Theme", listOf(0 to "System", 1 to "Light", 2 to "Dark"), Prefs.theme, Prefs::setTheme)
+            Choice("Theme", listOf(0 to "System", 1 to "Light", 2 to "Dark"), Prefs.theme, Prefs::putTheme)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Colours from wallpaper", Modifier.weight(1f))
-                Switch(Prefs.dynamic, Prefs::setDynamic)
+                Switch(Prefs.dynamic, Prefs::putDynamic)
             }
             Choice(
                 "Compression threads (fewer = less CPU and heat)",
-                listOf(0 to "Auto", 1 to "1", 2 to "2", 4 to "4"), Prefs.threads, Prefs::setThreads,
+                listOf(0 to "Auto", 1 to "1", 2 to "2", 4 to "4"), Prefs.threads, Prefs::putThreads,
             )
             Choice(
                 "Default compression level",
-                listOf(0 to "Store", 1 to "Fast", 5 to "Normal", 9 to "Maximum"), Prefs.level, Prefs::setLevel,
+                listOf(0 to "Store", 1 to "Fast", 5 to "Normal", 9 to "Maximum"), Prefs.level, Prefs::putLevel,
             )
             Text("Archiver 0.1.0", style = MaterialTheme.typography.bodySmall)
         }

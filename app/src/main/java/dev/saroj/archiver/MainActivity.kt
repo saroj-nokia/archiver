@@ -325,7 +325,7 @@ private fun Browser() {
                             label = { Text(File(path).name.ifEmpty { path }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             icon = { Icon(Icons.Default.Folder, null) },
                             badge = {
-                                IconButton({ Prefs.setFavorites(Prefs.favorites - path) }) { Icon(Icons.Default.Close, "Remove favorite") }
+                                IconButton({ Prefs.putFavorites(Prefs.favorites - path) }) { Icon(Icons.Default.Close, "Remove favorite") }
                             },
                             selected = false,
                             onClick = {
@@ -340,7 +340,7 @@ private fun Browser() {
                         label = { Text("Add this folder") },
                         icon = { Icon(Icons.Default.Star, null) },
                         selected = false,
-                        onClick = { Prefs.setFavorites(Prefs.favorites + dir.path) },
+                        onClick = { Prefs.putFavorites(Prefs.favorites + dir.path) },
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     NavigationDrawerItem(

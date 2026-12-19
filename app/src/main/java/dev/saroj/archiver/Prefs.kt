@@ -34,12 +34,12 @@ object Prefs {
         hidden = sp.getBoolean("hidden", false)
     }
 
-    fun setTheme(v: Int) { theme = v; sp.edit().putInt("theme", v).apply() }
-    fun setDynamic(v: Boolean) { dynamic = v; sp.edit().putBoolean("dynamic", v).apply() }
-    fun setThreads(v: Int) { threads = v; sp.edit().putInt("threads", v).apply() }
-    fun setLevel(v: Int) { level = v; sp.edit().putInt("level", v).apply() }
+    fun putTheme(v: Int) { theme = v; sp.edit().putInt("theme", v).apply() }
+    fun putDynamic(v: Boolean) { dynamic = v; sp.edit().putBoolean("dynamic", v).apply() }
+    fun putThreads(v: Int) { threads = v; sp.edit().putInt("threads", v).apply() }
+    fun putLevel(v: Int) { level = v; sp.edit().putInt("level", v).apply() }
 
-    fun setFavorites(v: List<String>) {
+    fun putFavorites(v: List<String>) {
         favorites = v; sp.edit().putString("favorites", v.joinToString("\n")).apply()
     }
 
