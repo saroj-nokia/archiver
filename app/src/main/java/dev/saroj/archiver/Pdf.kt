@@ -2,6 +2,7 @@ package dev.saroj.archiver
 
 import android.graphics.Bitmap
 import android.graphics.Color as AColor
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
@@ -9,10 +10,32 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -84,6 +107,23 @@ private class PdfDoc(private val r: PdfRenderer, private val pfd: ParcelFileDesc
         } }
     }
 
+    /**
+     * Renders only the part of page [i] that is on screen, at the real zoom [s], so zoomed text stays sharp.
+     * [w] is the page's on-screen width at 1x; [l],[t],[cw],[ch] is the wanted rectangle inside the page at 1x. Size is bounded by the screen.
+     */
+    suspend fun clip(i: Int, w: Float, s: Float, l: Float, t: Float, cw: Float, ch: Float): Bitmap? = mutex.withLock {
+        if (closed) return@withLock null
+        withContext(Dispatchers.IO) {
+            r.openPage(i).use { p ->
+                val b = Bitmap.createBitmap((cw * s).roundToInt().coerceAtLeast(1), (ch * s).roundToInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                b.eraseColor(AColor.WHITE)
+                val k = w * s / p.width
+                p.render(b, null, Matrix().apply { setScale(k, k); postTranslate(-l * s, -t * s) }, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                b
+            }
+        }
+    }
+
     /** Waits for a running render to finish, then closes. */
     fun close() {
         CoroutineScope(Dispatchers.IO).launch {
@@ -91,6 +131,9 @@ private class PdfDoc(private val r: PdfRenderer, private val pfd: ParcelFileDesc
         }
     }
 }
+
+/** Sharp, zoom-resolution copy of the visible part of a page: (left, top, width, height) in the page's 1x pixels. */
+private class HiRes(val bmp: Bitmap, val l: Float, val t: Float, val w: Float, val h: Float)
 
 private val INVERT = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
     -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f,
@@ -138,30 +181,96 @@ fun PdfScreen(f: File, onClose: () -> Unit) {
                 opened == null -> CircularProgressIndicator()
                 err != null -> Text("Can't open this PDF (damaged or password-protected).", Modifier.padding(24.dp), color = Color.White)
                 doc != null -> BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-                    val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-                    val renderW = (widthPx * 1.5f).toInt() // sharper when zoomed, still bounded by the cache
-                    val tstate = rememberTransformableState { zoom, pan, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 5f)
-                        val maxX = (scale - 1f) * widthPx / 2
-                        offX = (offX + pan.x).coerceIn(-maxX, maxX)
-                        if (scale > 1f) scope.launch { list.scrollBy(-pan.y / scale) }
+                    val dens = LocalDensity.current
+                    val widthPx = with(dens) { maxWidth.toPx() }
+                    val heightPx = with(dens) { maxHeight.toPx() }
+                    val renderW = (widthPx * 1.5f).toInt() // base quality; zoomed views get a sharper overlay below
+                    var hi by remember(doc) { mutableStateOf<Map<Int, HiRes>>(emptyMap()) }
+                    val decay = rememberSplineBasedDecay<Float>()
+                    var fling by remember { mutableStateOf<Job?>(null) }
+
+                    // Once the view stops moving, redraw what's visible at the real zoom level.
+                    LaunchedEffect(doc, widthPx, heightPx) {
+                        snapshotFlow { Triple(scale, offX, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }.collectLatest { (s, ox, _) ->
+                            delay(150)
+                            if (s < 1.2f) { hi = emptyMap(); return@collectLatest }
+                            val x0 = (-ox - widthPx / 2) / s + widthPx / 2
+                            val x1 = (widthPx - ox - widthPx / 2) / s + widthPx / 2
+                            val out = HashMap<Int, HiRes>()
+                            for (it in list.layoutInfo.visibleItemsInfo) {
+                                val cl = max(0f, x0); val cr = min(widthPx, x1)
+                                val ct = max(0f, it.offset.toFloat()); val cb = min(heightPx / s, (it.offset + it.size).toFloat())
+                                if (cr - cl < 2f || cb - ct < 2f) continue
+                                val b = doc.clip(it.index, widthPx, s, cl, ct - it.offset, cr - cl, cb - ct) ?: continue
+                                out[it.index] = HiRes(b, cl, ct - it.offset, cr - cl, cb - ct)
+                            }
+                            hi = out
+                        }
                     }
+
                     LazyColumn(
                         state = list,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxSize()
                             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { scale = if (scale > 1f) 1f else 2.5f; offX = 0f }) }
-                            .transformable(tstate, canPan = { scale > 1f }, lockRotationOnZoomPan = true)
+                            .pointerInput(Unit) {
+                                // Runs before the list's own scrolling: handles pinch always, and drag+fling only while zoomed.
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    fling?.cancel()
+                                    val vt = VelocityTracker()
+                                    var multi = false
+                                    do {
+                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (ev.changes.count { it.pressed } > 1) multi = true
+                                        if (multi || scale > 1f) {
+                                            val zoom = ev.calculateZoom(); val pan = ev.calculatePan(); val c = ev.calculateCentroid()
+                                            if (zoom != 1f || pan != Offset.Zero) {
+                                                val s0 = scale
+                                                val s1 = (s0 * zoom).coerceIn(1f, 5f)
+                                                val half = widthPx / 2
+                                                offX = (c.x - half - (c.x - offX - half) * s1 / s0 + pan.x).coerceIn(-(s1 - 1f) * half, (s1 - 1f) * half)
+                                                scale = s1
+                                                list.dispatchRawDelta(c.y / s0 - c.y / s1 - pan.y / s1)
+                                                ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                            }
+                                            ev.changes.firstOrNull { it.pressed }?.let { vt.addPosition(it.uptimeMillis, it.position) }
+                                        }
+                                    } while (ev.changes.any { it.pressed })
+                                    if (!multi && scale > 1f) {
+                                        val v = -vt.calculateVelocity().y / scale
+                                        fling = scope.launch {
+                                            list.scroll {
+                                                var last = 0f
+                                                AnimationState(0f, v).animateDecay(decay) {
+                                                    val d = value - last; last = value
+                                                    if (abs(scrollBy(d) - d) > 0.5f) cancelAnimation() // hit the end
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offX; transformOrigin = TransformOrigin(0.5f, 0f) },
                     ) {
                         items(doc.pages) { i ->
                             val bmp by produceState<Bitmap?>(null, i, renderW) { value = runCatching { doc.page(i, renderW) }.getOrNull() }
+                            val cf = if (night) INVERT else null
                             bmp?.let { b ->
-                                Image(
-                                    remember(b) { b.asImageBitmap() }, "Page ${i + 1}",
-                                    Modifier.fillMaxWidth().aspectRatio(b.width / b.height.toFloat()),
-                                    colorFilter = if (night) INVERT else null,
-                                )
+                                Box(Modifier.fillMaxWidth()) {
+                                    Image(
+                                        remember(b) { b.asImageBitmap() }, "Page ${i + 1}",
+                                        Modifier.fillMaxWidth().aspectRatio(b.width / b.height.toFloat()), colorFilter = cf,
+                                    )
+                                    hi[i]?.let { h ->
+                                        Image(
+                                            remember(h) { h.bmp.asImageBitmap() }, null,
+                                            Modifier.offset { IntOffset(h.l.roundToInt(), h.t.roundToInt()) }
+                                                .size(with(dens) { h.w.toDp() }, with(dens) { h.h.toDp() }),
+                                            contentScale = ContentScale.FillBounds, colorFilter = cf,
+                                        )
+                                    }
+                                }
                             } ?: Box(Modifier.fillMaxWidth().aspectRatio(0.707f).background(if (night) Color.Black else Color.White))
                         }
                     }
