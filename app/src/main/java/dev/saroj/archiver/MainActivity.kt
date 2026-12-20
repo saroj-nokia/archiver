@@ -574,8 +574,10 @@ private fun Browser() {
                     }) { Text("Install") }
                 },
                 dismissButton = {
-                    if (d.f.kind() == Kind.Bundle) TextButton({ dlg = Dlg.Extract(d.f) }) { Text("Extract") }
-                    else TextButton({ dlg = null }) { Text("Cancel") }
+                    Row {
+                        TextButton({ dlg = null }) { Text("Cancel") }
+                        TextButton({ dlg = null; viewer = View.Archive(d.f) }) { Text("Open as archive") }
+                    }
                 },
             )
         }
