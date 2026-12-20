@@ -1,6 +1,11 @@
 package dev.saroj.archiver
 
 import android.Manifest
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
@@ -141,9 +146,12 @@ class MainActivity : ComponentActivity() {
                 dark -> darkColorScheme()
                 else -> lightColorScheme()
             }
+            val dens = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(dens.density * 1.12f, dens.fontScale)) {
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { if (granted) Browser() else NeedAccess() }
                 InstallResultDialog()
+            }
             }
         }
     }
@@ -182,6 +190,8 @@ private sealed interface Dlg {
     data class Install(val f: File) : Dlg
     data class OpenAs(val f: File) : Dlg
     data class Create(val fs: List<File>) : Dlg
+    data class Options(val fs: List<File>) : Dlg
+    data class Info(val f: File) : Dlg
 }
 
 private sealed interface View {
@@ -376,7 +386,7 @@ private fun Browser() {
             TopAppBar(
                 title = {
                     when {
-                        sel.isNotEmpty() -> Text("${sel.size} selected")
+                        sel.isNotEmpty() -> Text("${sel.size} selected", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         query != null -> TextField(
                             value = query.orEmpty(),
                             onValueChange = { query = it },
@@ -405,13 +415,7 @@ private fun Browser() {
                 actions = {
                     if (sel.isNotEmpty()) {
                         IconButton({ sel = files.toSet() }) { Icon(Icons.Default.SelectAll, "Select all") }
-                        IconButton({ clip = sel.toList() to false; sel = emptySet() }) { Icon(Icons.Default.ContentCopy, "Copy") }
-                        IconButton({ clip = sel.toList() to true; sel = emptySet() }) { Icon(Icons.Default.ContentCut, "Cut") }
-                        if (sel.size == 1) IconButton({ dlg = Dlg.Rename(sel.first()) }) {
-                            Icon(Icons.Default.DriveFileRenameOutline, "Rename")
-                        }
-                        IconButton({ dlg = Dlg.Create(sel.toList()) }) { Icon(Icons.Default.Archive, "Add to archive") }
-                        IconButton({ dlg = Dlg.Delete(sel.toList()) }) { Icon(Icons.Default.Delete, "Delete") }
+                        IconButton({ dlg = Dlg.Options(sel.toList()) }) { Icon(Icons.Default.MoreVert, "Options") }
                     } else {
                         if (query == null) IconButton({ query = "" }) { Icon(Icons.Default.Search, "Search") }
                         IconButton({ grid = !grid }) {
@@ -497,11 +501,11 @@ private fun Browser() {
             }
             if (grid) {
                 LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(8.dp)) {
-                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { toggle(fi.f) }) }
+                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             } else {
                 LazyColumn {
-                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, false, { onOpen(fi.f) }, { toggle(fi.f) }) }
+                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, false, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             }
             if (files.isEmpty() && !busy) {
@@ -513,6 +517,38 @@ private fun Browser() {
 
     when (val d = dlg) {
         null -> {}
+        is Dlg.Info -> InfoDialog(d.f) { dlg = null }
+        is Dlg.Options -> {
+            val fs = d.fs
+            val one = fs.singleOrNull()
+            val R: @Composable (String, () -> Unit) -> Unit = { t, act -> OptionRow(t) { dlg = null; act() } }
+            ModalBottomSheet(onDismissRequest = { dlg = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                    Text(
+                        one?.name ?: "${fs.size} items", Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (one != null) {
+                        R("Open") { if (one.isDirectory) { dir = one; query = null } else openFile(one) }
+                        R("Info") { dlg = Dlg.Info(one) }
+                        if (one.kind() == Kind.Apk) {
+                            R("Install") { dlg = Dlg.Install(one) }
+                            R("Open as archive") { viewer = View.Archive(one) }
+                        }
+                        if (one.kind() == Kind.Archive || one.kind() == Kind.Bundle) R("Extract…") { dlg = Dlg.Extract(one) }
+                    }
+                    R(if (sel.isEmpty()) "Select" else "Select all") { sel = if (sel.isEmpty()) fs.toSet() else files.toSet() }
+                    R("Copy") { clip = fs to false; sel = emptySet() }
+                    R("Cut") { clip = fs to true; sel = emptySet() }
+                    if (one != null) R("Rename") { dlg = Dlg.Rename(one) }
+                    R("Add to archive") { dlg = Dlg.Create(fs) }
+                    if (one != null && one.isDirectory && one.path !in Prefs.favorites) {
+                        R("Add to favorites") { Prefs.putFavorites(Prefs.favorites + one.path) }
+                    }
+                    R("Delete") { dlg = Dlg.Delete(fs) }
+                }
+            }
+        }
         is Dlg.Rename -> InputDialog("Rename", "Name", d.f.name, onCancel = { dlg = null }) { n ->
             dlg = null
             work {
@@ -654,6 +690,15 @@ internal fun InputDialog(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OptionRow(text: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(text, style = MaterialTheme.typography.bodyLarge) },
+        modifier = Modifier.clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
 @Composable
 private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, onPick: () -> Unit) {
     val f = fi.f
