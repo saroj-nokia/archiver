@@ -1,5 +1,8 @@
 package dev.saroj.archiver
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
@@ -128,6 +131,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Prefs.init(applicationContext)
         SevenZ.init(applicationContext)
+        if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             val ctx = LocalContext.current
             val dark = when (Prefs.theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
@@ -482,7 +486,7 @@ private fun Browser() {
                 }
                 IconButton({ newTab() }) { Icon(Icons.Default.Add, "New tab") }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy) Progress.pct.let { p -> if (p in 0..100) LinearProgressIndicator({ p / 100f }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth()) }
             val onOpen: (File) -> Unit = { f ->
                 when {
                     sel.isNotEmpty() -> toggle(f)

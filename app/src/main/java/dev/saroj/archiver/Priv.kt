@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,17 +93,29 @@ class ShizukuShell(private val svc: IExec) : Shell {
     }
 }
 
+private var shizukuBinding: Pair<Shizuku.UserServiceArgs, ServiceConnection>? = null
+
+/** Releases the Shizuku service process; without this every visit to the screen would leave one more binding behind. */
+fun disconnectShizuku() {
+    shizukuBinding?.let { (a, c) -> runCatching { Shizuku.unbindUserService(a, c, true) } }
+    shizukuBinding = null
+}
+
 private suspend fun connectShizuku(): Shell = withTimeout(10_000) {
+    disconnectShizuku()
     suspendCancellableCoroutine { cont ->
         val args = Shizuku.UserServiceArgs(ComponentName("dev.saroj.archiver", ExecService::class.java.name))
             .daemon(false).processNameSuffix("exec").version(1)
-        Shizuku.bindUserService(args, object : ServiceConnection {
+        val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                 if (cont.isActive) cont.resumeWith(Result.success(ShizukuShell(IExec.Stub.asInterface(binder))))
             }
 
             override fun onServiceDisconnected(name: ComponentName) {}
-        })
+        }
+        shizukuBinding = args to conn
+        cont.invokeOnCancellation { disconnectShizuku() }
+        Shizuku.bindUserService(args, conn)
     }
 }
 
@@ -144,6 +157,7 @@ private val PRESETS = listOf(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PrivScreen(dest: File, clip: List<File>?, onClose: () -> Unit) {
+    DisposableEffect(Unit) { onDispose { disconnectShizuku() } }
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     var shell by remember { mutableStateOf<Shell?>(null) }

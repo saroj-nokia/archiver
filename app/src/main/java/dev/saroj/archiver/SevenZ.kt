@@ -1,14 +1,21 @@
 package dev.saroj.archiver
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+
+/** Percent done of the running 7-Zip job; -1 = unknown. Read from the UI, written from the worker thread. */
+object Progress { var pct by mutableIntStateOf(-1) }
 
 class ArcEntry(val path: String, val isDir: Boolean, val size: Long, val time: java.util.Date? = null)
 
 /** Runs the official 7-Zip command line tool (7zz, built unmodified from the 7-Zip sources, shipped as lib7zz.so). */
 object SevenZ {
+    private val PCT = Regex("""^(\d{1,3})%""")
     private lateinit var exe: String
     private lateinit var tmp: File
 
@@ -24,7 +31,13 @@ object SevenZ {
         pb.environment().apply { put("TMPDIR", tmp.path); put("LC_ALL", "C.UTF-8"); put("LANG", "C.UTF-8") }
         val p = pb.start()
         p.outputStream.close() // never wait for a password prompt
-        val lines = p.inputStream.bufferedReader(Charsets.UTF_8).readLines()
+        val lines = ArrayList<String>()
+        try {
+            p.inputStream.bufferedReader(Charsets.UTF_8).forEachLine { ln -> // -bsp1 redraws one line with \r
+                lines += ln
+                PCT.find(ln.trimStart { it <= ' ' })?.let { Progress.pct = it.groupValues[1].toInt().coerceAtMost(100) }
+            }
+        } finally { Progress.pct = -1 }
         val code = p.waitFor()
         if (code >= 2 || (strict && code != 0)) throw IOException(explain(lines))
         return lines
@@ -91,7 +104,7 @@ fun listArchive(archive: File, password: String?): List<ArcEntry> {
 fun extractArchive(archive: File, to: File, password: String?, paths: Collection<String>? = null) {
     val created = !to.exists()
     try {
-        val base = listOf("x", "-y", "-aou", "-bd", "-spd", "-o${to.path}") + pwArg(password)
+        val base = listOf("x", "-y", "-aou", "-bsp1", "-spd", "-o${to.path}") + pwArg(password)
         val src = listOf("--", archive.rarFirstVolume().path)
         if (paths == null) SevenZ.run(base + src, strict = true)
         else SevenZ.withList(paths) { SevenZ.run(base + listOf("--", archive.rarFirstVolume().path, "@${it.path}"), strict = true) }
@@ -103,7 +116,7 @@ fun extractArchive(archive: File, to: File, password: String?, paths: Collection
 
 /** Reads every file in the archive and checks it, without writing anything. Throws if something is damaged. */
 fun testArchive(archive: File, password: String?): String {
-    val lines = SevenZ.run(listOf("t", "-bd") + pwArg(password) + listOf("--", archive.rarFirstVolume().path), strict = true)
+    val lines = SevenZ.run(listOf("t", "-bsp1") + pwArg(password) + listOf("--", archive.rarFirstVolume().path), strict = true)
     return "Archive is OK" + (lines.firstOrNull { it.startsWith("Files:") }?.let { " ($it)" } ?: "")
 }
 
@@ -111,7 +124,7 @@ fun testArchive(archive: File, password: String?): String {
 fun createArchive(selected: List<File>, out: File, fmt: Fmt, level: Int, password: String?, splitMb: Int = 0) {
     val base = selected.first().parentFile!!
     require(selected.all { it.parentFile == base }) { "Select items from one folder" }
-    val a = mutableListOf("a", "-t${fmt.type}", "-bd", "-spd")
+    val a = mutableListOf("a", "-t${fmt.type}", "-bsp1", "-spd")
     if (fmt != Fmt.Tar) {
         a += "-mx=$level"
         if (Prefs.threads > 0) a += "-mmt=${Prefs.threads}"
@@ -132,7 +145,7 @@ fun addToArchive(archive: File, password: String?, files: List<File>, prefix: St
     require(!archive.isFirstVolume()) { "Split archives can't be modified" }
     val base = files.first().parentFile!!
     require(files.all { it.parentFile == base }) { "Items must come from one folder" }
-    val args = listOf("a", "-bd", "-spd") + pwArg(password) + (if (password != null && archive.extension == "7z") listOf("-mhe=on") else emptyList())
+    val args = listOf("a", "-bsp1", "-spd") + pwArg(password) + (if (password != null && archive.extension == "7z") listOf("-mhe=on") else emptyList())
     if (prefix.isEmpty()) { SevenZ.run(args + listOf("--", archive.path) + files.map { it.name }, cwd = base, strict = true); return }
     // 7-Zip stores paths relative to the working folder, so stage symlinks under the target folder name.
     val stage = File(cacheDir, "stage/${System.nanoTime()}")
@@ -145,5 +158,5 @@ fun addToArchive(archive: File, password: String?, files: List<File>, prefix: St
 
 fun deleteFromArchive(archive: File, password: String?, paths: Collection<String>) {
     require(!archive.isFirstVolume()) { "Split archives can't be modified" }
-    SevenZ.withList(paths) { SevenZ.run(listOf("d", "-bd", "-spd") + pwArg(password) + listOf("--", archive.path, "@${it.path}"), strict = true) }
+    SevenZ.withList(paths) { SevenZ.run(listOf("d", "-bsp1", "-spd") + pwArg(password) + listOf("--", archive.path, "@${it.path}"), strict = true) }
 }

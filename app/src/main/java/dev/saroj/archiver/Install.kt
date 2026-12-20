@@ -1,5 +1,7 @@
 package dev.saroj.archiver
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -65,11 +67,43 @@ class InstallReceiver : BroadcastReceiver() {
         when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
                 i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            PackageInstaller.STATUS_SUCCESS -> Toast.makeText(c, "Installed", Toast.LENGTH_SHORT).show()
-            else -> Toast.makeText(
-                c, "Install failed: ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}", Toast.LENGTH_LONG,
-            ).show()
+            PackageInstaller.STATUS_SUCCESS -> {
+                val pkg = i.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME)
+                val label = pkg?.let { runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(it, 0)) }.getOrNull() }
+                notify(c, "Installed ${label ?: pkg ?: "app"}", pkg.orEmpty(), true)
+            }
+            else -> {
+                val st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+                val raw = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+                notify(c, if (st == PackageInstaller.STATUS_FAILURE_ABORTED) "Install cancelled" else "Install failed", "${reason(st)}\n$raw".trim(), false)
+            }
         }
+    }
+
+    private fun reason(status: Int) = when (status) {
+        PackageInstaller.STATUS_FAILURE_ABORTED -> "You cancelled it, or the system install screen was dismissed."
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Blocked by the device: Play Protect, a parental/work policy, or a user restriction."
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Conflicts with an installed app: it has a different signature or the same package. Uninstall the old one first (this deletes its data)."
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Not compatible: needs a newer Android version, a missing CPU type (ABI) or hardware feature, or is an older version than the installed one."
+        PackageInstaller.STATUS_FAILURE_INVALID -> "The package is corrupt, incomplete (missing split parts) or has an invalid signature."
+        PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough free storage."
+        PackageInstaller.STATUS_FAILURE_TIMEOUT -> "The install timed out."
+        else -> "Unknown reason."
+    }
+
+    /** Falls back to a toast when notifications are switched off. */
+    private fun notify(c: Context, title: String, text: String, ok: Boolean) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) {
+            Toast.makeText(c, "$title. $text", Toast.LENGTH_LONG).show(); return
+        }
+        nm.createNotificationChannel(NotificationChannel("install", "Install results", NotificationManager.IMPORTANCE_DEFAULT))
+        val n = android.app.Notification.Builder(c, "install")
+            .setSmallIcon(if (ok) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
+            .setContentTitle(title).setContentText(text.lineSequence().first())
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true).build()
+        nm.notify(System.nanoTime().toInt(), n)
     }
 }
 

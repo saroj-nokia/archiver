@@ -180,7 +180,8 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (busy || (entries == null && askPw == null)) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy && Progress.pct in 0..100) LinearProgressIndicator({ Progress.pct / 100f }, Modifier.fillMaxWidth())
+            else if (busy || (entries == null && askPw == null)) LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyColumn {
                 items(list, key = { it.path }) { n ->
                     val picked = n.path in sel
