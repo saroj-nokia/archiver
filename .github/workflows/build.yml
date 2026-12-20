@@ -3,7 +3,32 @@ on:
   push:
   workflow_dispatch:
 
+env:
+  SEVENZIP_TAG: "26.06"
+
 jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: native-out
+          key: 7zz-${{ env.SEVENZIP_TAG }}-${{ hashFiles('scripts/build-7zz.sh') }}
+      - name: Build 7-Zip for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: scripts/build-7zz.sh 2>&1 | tee native.log
+      - name: Show native build errors as annotations
+        if: failure()
+        shell: bash
+        run: echo "::error title=native::$(grep -E 'error|Error|\*\*\*' native.log | head -12 | tr '\n' '|')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 7zz-android
+          path: native-out
+
   apk:
     runs-on: ubuntu-latest
     steps:
