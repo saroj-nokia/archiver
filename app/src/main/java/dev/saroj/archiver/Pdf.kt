@@ -76,12 +76,12 @@ private class PdfDoc(private val r: PdfRenderer, private val pfd: ParcelFileDesc
 
     suspend fun page(i: Int, w: Int): Bitmap = mutex.withLock {
         if (closed) throw CancellationException("closed")
-        cache.get("$i@$w") ?: r.openPage(i).use { p ->
+        cache.get("$i@$w") ?: withContext(Dispatchers.IO) { r.openPage(i).use { p ->
             val b = Bitmap.createBitmap(w, (w * p.height / p.width.toFloat()).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             b.eraseColor(AColor.WHITE)
             p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             cache.put("$i@$w", b); b
-        }
+        } }
     }
 
     /** Waits for a running render to finish, then closes. */
@@ -111,14 +111,14 @@ fun PdfScreen(f: File, onClose: () -> Unit) {
             }
         }
     }
-    DisposableEffect(opened) { onDispose { opened?.getOrNull()?.close() } }
+    val doc = opened?.getOrNull()
+    DisposableEffect(doc) { onDispose { doc?.close() } } // key and closure both hold the doc itself, not the changing state
 
     val list = rememberLazyListState()
     var night by remember { mutableStateOf(false) }
     var goto by remember { mutableStateOf(false) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offX by remember { mutableFloatStateOf(0f) }
-    val doc = opened?.getOrNull()
 
     Scaffold(
         topBar = {
