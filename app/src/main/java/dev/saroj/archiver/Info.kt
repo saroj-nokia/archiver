@@ -97,6 +97,14 @@ private fun fileInfo(ctx: Context, f: File): Info {
     when (f.kind()) {
         Kind.Audio, Kind.Video -> media(f, r)
         Kind.Image -> image(f, r)
+        Kind.Pdf -> runCatching {
+            android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                android.graphics.pdf.PdfRenderer(fd).use { pr ->
+                    r += "Pages" to pr.pageCount.toString()
+                    if (pr.pageCount > 0) pr.openPage(0).use { p -> r += "Page size" to "${p.width} × ${p.height} pt (${"%.1f".format(p.width / 72.0 * 25.4)} × ${"%.1f".format(p.height / 72.0 * 25.4)} mm)" }
+                }
+            }
+        }
         Kind.Apk -> return apk(ctx, f, r)
         else -> {}
     }

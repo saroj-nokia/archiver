@@ -21,7 +21,7 @@ fun File.stem(): String {
     return n.substringBeforeLast('.').removeSuffix(".tar").replace(Regex("(?i)\\.part0*\\d+$"), "")
 }
 
-enum class Kind { Archive, Apk, Bundle, Image, Video, Audio, Text, Other }
+enum class Kind { Archive, Apk, Bundle, Image, Video, Audio, Text, Pdf, Other }
 
 private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
 private val VIDEOS = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "ts", "m4v")
@@ -34,6 +34,7 @@ private val TEXTS = setOf(
 
 fun File.kind(): Kind = when (extension.lowercase()) {
     "apk" -> Kind.Apk
+    "pdf" -> Kind.Pdf
     "apks", "xapk", "apkm" -> Kind.Bundle
     in ARCHIVES -> Kind.Archive
     in IMAGES -> Kind.Image

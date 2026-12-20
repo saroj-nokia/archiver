@@ -192,6 +192,7 @@ private sealed interface View {
     data class TextDoc(val f: File) : View
     data class Images(val fs: List<File>, val i: Int) : View
     data class Media(val f: File) : View
+    data class Pdf(val f: File) : View
     data class Archive(val f: File) : View
     data object Config : View
     data object Priv : View
@@ -291,6 +292,7 @@ private fun Browser() {
             }
             Kind.Video, Kind.Audio -> viewer = View.Media(f)
             Kind.Text -> viewer = View.TextDoc(f)
+            Kind.Pdf -> viewer = View.Pdf(f)
             Kind.Other -> { viewer = null; dlg = Dlg.OpenAs(f) }
         }
     }
@@ -310,6 +312,7 @@ private fun Browser() {
             is View.TextDoc -> TextScreen(v.f) { viewer = null }
             is View.Images -> ImageScreen(v.fs, v.i) { viewer = null }
             is View.Media -> MediaScreen(v.f) { viewer = null }
+            is View.Pdf -> PdfScreen(v.f) { viewer = null }
             is View.Archive -> ArchiveScreen(v.f, clip?.first, { viewer = null }) { openFile(it) }
             is View.Config -> SettingsScreen { viewer = null }
             is View.Priv -> PrivScreen(dir, clip?.first) { viewer = null }
