@@ -1,9 +1,6 @@
 package dev.saroj.archiver
 
 import android.Manifest
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import android.os.Build
@@ -146,12 +143,9 @@ class MainActivity : ComponentActivity() {
                 dark -> darkColorScheme()
                 else -> lightColorScheme()
             }
-            val dens = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(dens.density * 1.12f, dens.fontScale)) {
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { if (granted) Browser() else NeedAccess() }
                 InstallResultDialog()
-            }
             }
         }
     }
