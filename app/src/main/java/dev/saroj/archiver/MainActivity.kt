@@ -220,12 +220,13 @@ private fun Browser() {
     var menu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    var files by remember { mutableStateOf(emptyList<File>()) }
+    var infos by remember { mutableStateOf(emptyList<FI>()) }
+    val files = remember(infos) { infos.map { it.f } }
 
     LaunchedEffect(sort, desc, grid, hidden) { Prefs.saveBrowse(sort, desc, grid, hidden) }
 
     LaunchedEffect(dir, sort, desc, hidden, query, tick) {
-        files = withContext(Dispatchers.IO) { dir.sortedChildren(sort, desc, hidden, query.orEmpty()) }
+        infos = withContext(Dispatchers.IO) { dir.sortedChildren(sort, desc, hidden, query.orEmpty()) }
     }
 
     /** Runs a file operation off the main thread and shows its result (or error) as a message. */
@@ -490,11 +491,11 @@ private fun Browser() {
             }
             if (grid) {
                 LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(8.dp)) {
-                    items(files, key = { it.path }) { f -> Entry(f, f in sel, true, { onOpen(f) }, { toggle(f) }) }
+                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { toggle(fi.f) }) }
                 }
             } else {
                 LazyColumn {
-                    items(files, key = { it.path }) { f -> Entry(f, f in sel, false, { onOpen(f) }, { toggle(f) }) }
+                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, false, { onOpen(fi.f) }, { toggle(fi.f) }) }
                 }
             }
             if (files.isEmpty() && !busy) {
@@ -647,15 +648,16 @@ internal fun InputDialog(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Entry(f: File, picked: Boolean, grid: Boolean, onClick: () -> Unit, onPick: () -> Unit) {
+private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, onPick: () -> Unit) {
+    val f = fi.f
     val icon = when {
         picked -> Icons.Default.Check
-        f.isDirectory -> Icons.Default.Folder
-        f.isArchive() || f.kind() == Kind.Bundle -> Icons.Default.FolderZip
+        fi.isDir -> Icons.Default.Folder
+        fi.kind == Kind.Archive || fi.kind == Kind.Bundle -> Icons.Default.FolderZip
         else -> Icons.Default.Description
     }
-    val thumb = !picked && f.kind().let { it == Kind.Image || it == Kind.Video }
-    val tint = if (f.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val thumb = !picked && (fi.kind == Kind.Image || fi.kind == Kind.Video)
+    val tint = if (fi.isDir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val bg = if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     if (grid) {
         Column(
@@ -673,7 +675,7 @@ private fun Entry(f: File, picked: Boolean, grid: Boolean, onClick: () -> Unit, 
         }
     } else {
         val ctx = LocalContext.current
-        val date = dateFmt.format(Date(f.lastModified()))
+        val date = dateFmt.format(Date(fi.time))
         ListItem(
             modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onPick),
             colors = ListItemDefaults.colors(containerColor = bg),
@@ -688,7 +690,7 @@ private fun Entry(f: File, picked: Boolean, grid: Boolean, onClick: () -> Unit, 
             },
             headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
-                Text(if (f.isDirectory) date else "${Formatter.formatShortFileSize(ctx, f.length())} · $date")
+                Text(if (fi.isDir) date else "${Formatter.formatShortFileSize(ctx, fi.size)} · $date")
             },
         )
     }

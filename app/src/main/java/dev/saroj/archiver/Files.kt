@@ -43,17 +43,27 @@ fun File.kind(): Kind = when (extension.lowercase()) {
     else -> Kind.Other
 }
 
-fun File.sortedChildren(sort: SortBy, desc: Boolean, hidden: Boolean, query: String): List<File> {
-    val all = listFiles()?.filter { (hidden || !it.isHidden) && it.name.contains(query, ignoreCase = true) }
-        ?: return emptyList()
-    val by: Comparator<File> = when (sort) {
-        SortBy.Name -> compareBy { it.name.lowercase() }
-        SortBy.Size -> compareBy { if (it.isDirectory) 0L else it.length() }
-        SortBy.Date -> compareBy { it.lastModified() }
-        SortBy.Type -> compareBy { it.extension.lowercase() }
+/** Everything the list needs about one file, read once off the main thread instead of on every redraw. */
+class FI(val f: File, val isDir: Boolean, val size: Long, val time: Long, val kind: Kind)
+
+fun File.sortedChildren(sort: SortBy, desc: Boolean, hidden: Boolean, query: String): List<FI> {
+    val all = listFiles() ?: return emptyList()
+    val list = ArrayList<FI>(all.size)
+    for (f in all) {
+        if (!hidden && f.isHidden) continue
+        if (query.isNotEmpty() && !f.name.contains(query, ignoreCase = true)) continue
+        val d = f.isDirectory
+        list += FI(f, d, if (d) 0L else f.length(), f.lastModified(), if (d) Kind.Other else f.kind())
     }
-    val sorted = all.sortedWith(by).let { if (desc) it.reversed() else it }
-    return sorted.sortedBy { !it.isDirectory } // stable, so folders first
+    val byName = compareBy<FI, String>(String.CASE_INSENSITIVE_ORDER) { it.f.name }
+    val by: Comparator<FI> = when (sort) {
+        SortBy.Name -> byName
+        SortBy.Size -> compareBy<FI> { it.size }.then(byName)
+        SortBy.Date -> compareBy<FI> { it.time }.then(byName)
+        SortBy.Type -> compareBy<FI, String>(String.CASE_INSENSITIVE_ORDER) { it.f.extension }.then(byName)
+    }
+    list.sortWith(if (desc) by.reversed() else by)
+    return list.sortedBy { !it.isDir } // stable, so folders stay first
 }
 
 /** A path in [dir] that does not exist yet: "name", then "name (1).ext", "name (2).ext"... Nothing is ever overwritten. */
