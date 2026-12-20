@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = scheme) {
                 Surface(Modifier.fillMaxSize()) { if (granted) Browser() else NeedAccess() }
+                InstallResultDialog()
             }
         }
     }

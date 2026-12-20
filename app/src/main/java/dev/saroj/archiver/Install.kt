@@ -1,6 +1,13 @@
 package dev.saroj.archiver
 
 import android.app.NotificationChannel
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
@@ -61,6 +68,21 @@ fun installPackage(ctx: Context, f: File) {
     }
 }
 
+/** Latest install result (title, details), shown as a popup in the app and cleared when dismissed. */
+object InstallStatus { var result by mutableStateOf<Pair<String, String>?>(null) }
+
+@Composable
+fun InstallResultDialog() {
+    InstallStatus.result?.let { (t, d) ->
+        AlertDialog(
+            onDismissRequest = { InstallStatus.result = null },
+            title = { Text(t) },
+            text = { Text(d) },
+            confirmButton = { TextButton({ InstallStatus.result = null }) { Text("OK") } },
+        )
+    }
+}
+
 class InstallReceiver : BroadcastReceiver() {
     @Suppress("DEPRECATION")
     override fun onReceive(c: Context, i: Intent) {
@@ -93,6 +115,7 @@ class InstallReceiver : BroadcastReceiver() {
 
     /** Falls back to a toast when notifications are switched off. */
     private fun notify(c: Context, title: String, text: String, ok: Boolean) {
+        InstallStatus.result = title to text.ifEmpty { "Done" }
         val nm = c.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) {
             Toast.makeText(c, "$title. $text", Toast.LENGTH_LONG).show(); return
