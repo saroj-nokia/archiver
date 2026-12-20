@@ -11,4 +11,6 @@ Material 3 file manager and archive tool for Android 12+ (min SDK 31, target 36)
 
 RAR archives can be read but not created: the UnRAR licence forbids building a RAR-compatible archiver.
 
+Archives are handled by the official 7-Zip 26.06 command line tool, built in CI from source (`scripts/build-7zz.sh`).
+
 Licence: GPL-3.0-or-later, with an additional permission for 7-Zip/unRAR components. See `LICENSE` and `NOTICE.md`.

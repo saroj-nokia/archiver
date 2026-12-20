@@ -4,3 +4,6 @@ local.properties
 .idea/
 *.iml
 *.log
+app/src/main/jniLibs/
+native-out/
+7zip-src/

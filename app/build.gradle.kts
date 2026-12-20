@@ -35,7 +35,7 @@ android {
         compose = true
         aidl = true
     }
-    packaging { jniLibs { useLegacyPackaging = false } } // keep .so uncompressed + aligned (16KB pages)
+    packaging { jniLibs { useLegacyPackaging = true } } // lib7zz.so is a program: it must exist as a file to be started
 }
 
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
@@ -52,5 +52,4 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-video:3.3.0")
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")
-    implementation("com.sorrowblue.sevenzipjbinding:7-Zip-JBinding-4Android:16.02-2.03.1")
 }

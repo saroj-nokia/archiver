@@ -5,8 +5,8 @@ Archiver is free software under the **GNU General Public License, version 3 or (
 
 ## Additional permission under GNU GPL version 3, section 7
 
-If you modify this program, or any covered work, by linking or combining it with **7-Zip-JBinding** or **7-Zip**
-(or modified versions of them), including the parts of those libraries that are covered by the unRAR licence
+If you modify this program, or any covered work, by linking or combining it with **7-Zip**
+(or a modified version of it), including the parts of those libraries that are covered by the unRAR licence
 below, the copyright holders of this program give you additional permission to convey the resulting work.
 The source of those libraries is not part of this program's Corresponding Source; it is available from their
 own projects, and their own licences apply to them.
@@ -15,7 +15,7 @@ own projects, and their own licences apply to them.
 
 | Component | Licence |
 |---|---|
-| 7-Zip-JBinding (Android build) and the 7-Zip code inside it | GNU LGPL 2.1, plus the unRAR restriction below for RAR code |
+| 7-Zip 26.06 (`7zz`, built unmodified from github.com/ip7z/7zip tag 26.06 by `scripts/build-7zz.sh`, shipped as `lib7zz.so` and run as a separate program) | GNU LGPL 2.1 or later; unRAR restriction below for the RAR code; BSD-3-Clause for the LZFSE and Zstandard decoders; BSD-2-Clause for Xxh64 |
 | Jetpack Compose, AndroidX, Media3 | Apache License 2.0 |
 | Coil | Apache License 2.0 |
 | Shizuku API | MIT |

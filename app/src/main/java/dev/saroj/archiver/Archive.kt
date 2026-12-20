@@ -56,26 +56,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.sf.sevenzipjbinding.PropID
 import java.io.File
 import java.util.Date
-
-class ArcEntry(val index: Int, val path: String, val isDir: Boolean, val size: Long, val time: Date?)
-
-/** Reads the entry list without extracting anything. Throws if the archive needs a password to open. */
-fun listArchive(archive: File, password: String?): List<ArcEntry> {
-    return withArchive(archive, password) { ia ->
-        (0 until ia.numberOfItems).map { i ->
-            val p = (ia.getStringProperty(i, PropID.PATH) ?: archive.nameWithoutExtension)
-                .replace('\\', '/').trim('/')
-            ArcEntry(
-                i, p, ia.getProperty(i, PropID.IS_FOLDER) == true,
-                (ia.getProperty(i, PropID.SIZE) as? Long) ?: 0L,
-                ia.getProperty(i, PropID.LAST_MODIFICATION_TIME) as? Date,
-            )
-        }
-    }
-}
 
 private class Node(val name: String, val path: String, val isDir: Boolean, val size: Long, val time: Date?)
 
@@ -117,9 +99,10 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
             .fold({ entries = it; askPw = null }, { askPw = it.message ?: "Can't open this archive" })
     }
 
-    fun indices(paths: Set<String>): IntArray? = entries?.filter { e ->
-        paths.any { e.path == it || e.path.startsWith("$it/") }
-    }?.map { it.index }?.sorted()?.toIntArray()
+    /** Every entry path at or below the selected paths. */
+    fun pathsOf(paths: Set<String>): List<String> = entries.orEmpty().map { it.path }.filter { e ->
+        paths.any { e == it || e.startsWith("$it/") }
+    }
 
     /** Runs [op]; a failure asks for a password (the usual cause) and offers a retry. */
     fun run(op: () -> String) {
@@ -134,7 +117,7 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
 
     fun extractTo(dest: File) {
         val paths = sel
-        run { extractArchive(archive, dest, pw, if (paths.isEmpty()) null else indices(paths)); "Extracted to ${dest.name}" }
+        run { extractArchive(archive, dest, pw, if (paths.isEmpty()) null else pathsOf(paths)); "Extracted to ${dest.name}" }
     }
 
     fun openEntry(n: Node) {
@@ -143,7 +126,7 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     val dest = File(ctx.cacheDir, "preview/${System.nanoTime()}")
-                    extractArchive(archive, dest, pw, indices(setOf(n.path)))
+                    extractArchive(archive, dest, pw, pathsOf(setOf(n.path)))
                     File(dest, n.path)
                 }
             }
@@ -187,8 +170,7 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
                 onClick = {
                     val at = cur
                     run {
-                        val items = collectItems(clip).map { Item(it.file, if (at.isEmpty()) it.path else "$at/${it.path}", it.isDir) }
-                        updateArchive(archive, pw, emptySet(), items)
+                        addToArchive(archive, pw, clip, at, ctx.cacheDir)
                         "Added ${clip.size} item(s)"
                     }
                 },
@@ -237,8 +219,8 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
         confirmButton = {
             TextButton({
                 askDelete = false
-                val gone = indices(sel)?.toSet().orEmpty()
-                run { updateArchive(archive, pw, gone, emptyList()); "Deleted from archive" }
+                val gone = pathsOf(sel)
+                run { deleteFromArchive(archive, pw, gone); "Deleted from archive" }
             }) { Text("Delete") }
         },
         dismissButton = { TextButton({ askDelete = false }) { Text("Cancel") } },

@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Prefs.init(applicationContext)
+        SevenZ.init(applicationContext)
         setContent {
             val ctx = LocalContext.current
             val dark = when (Prefs.theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
@@ -593,10 +594,9 @@ private fun Browser() {
             val target = dir
             work {
                 require('/' !in name) { "Invalid name" }
-                val items = collectItems(d.fs) // before the output exists, so it can't include itself
                 val out = uniqueDest(target, if (name.endsWith(".${fmt.ext}", true)) name else "$name.${fmt.ext}")
                 try {
-                    createArchive(items, out, fmt, level, pw, split)
+                    createArchive(d.fs, out, fmt, level, pw, split)
                 } catch (e: Throwable) {
                     out.delete(); throw e
                 }

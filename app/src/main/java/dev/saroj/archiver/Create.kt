@@ -20,116 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import net.sf.sevenzipjbinding.ArchiveFormat
-import net.sf.sevenzipjbinding.ICryptoGetTextPassword
-import net.sf.sevenzipjbinding.IOutCreateCallback
-import net.sf.sevenzipjbinding.IOutFeatureSetEncryptHeader
-import net.sf.sevenzipjbinding.IOutFeatureSetLevel
-import net.sf.sevenzipjbinding.IOutFeatureSetSolid
-import net.sf.sevenzipjbinding.IOutFeatureSetMultithreading
-import net.sf.sevenzipjbinding.IOutItemAllFormats
-import net.sf.sevenzipjbinding.ISequentialInStream
-import net.sf.sevenzipjbinding.SevenZip
-import net.sf.sevenzipjbinding.SevenZipException
-import net.sf.sevenzipjbinding.impl.OutItemFactory
-import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
-import net.sf.sevenzipjbinding.impl.RandomAccessFileOutStream
-import java.io.File
-import java.io.IOException
-import java.io.RandomAccessFile
-import java.nio.file.FileVisitResult
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
-import java.util.Date
 
-enum class Fmt(val ext: String, val label: String, val format: ArchiveFormat) {
-    SevenZ("7z", "7z", ArchiveFormat.SEVEN_ZIP),
-    Zip("zip", "ZIP", ArchiveFormat.ZIP),
-    Tar("tar", "TAR", ArchiveFormat.TAR),
-}
-
-class Item(val file: File, val path: String, val isDir: Boolean)
-
-/** Lists the selected files and folders (recursively) with archive-relative paths. Symlinks are skipped. */
-fun collectItems(selected: List<File>): List<Item> {
-    val out = ArrayList<Item>()
-    for (root in selected) {
-        val base = root.toPath().parent
-        Files.walkFileTree(root.toPath(), object : SimpleFileVisitor<Path>() {
-            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                out += Item(dir.toFile(), base.relativize(dir).toString().replace('\\', '/'), true)
-                return FileVisitResult.CONTINUE
-            }
-
-            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                if (attrs.isRegularFile) out += Item(file.toFile(), base.relativize(file).toString().replace('\\', '/'), false)
-                return FileVisitResult.CONTINUE
-            }
-
-            override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult = FileVisitResult.CONTINUE
-        })
-    }
-    return out
-}
-
-/** Writes [items] to [out]. Throws on failure; the caller deletes the partial file. */
-fun createArchive(items: List<Item>, out: File, fmt: Fmt, level: Int, password: String?, splitMb: Int = 0) {
-    nativeLibs
-    val cb = Creator(items, password)
-    RandomAccessFile(out, "rw").use { raf ->
-        val a = SevenZip.openOutArchive(fmt.format)
-        try {
-            (a as? IOutFeatureSetLevel)?.setLevel(level)
-            (a as? IOutFeatureSetSolid)?.setSolid(true)
-            if (Prefs.threads > 0) (a as? IOutFeatureSetMultithreading)?.setThreadCount(Prefs.threads)
-            if (password != null) (a as? IOutFeatureSetEncryptHeader)?.setHeaderEncryption(true)
-            raf.setLength(0)
-            a.createArchive(RandomAccessFileOutStream(raf), items.size, cb)
-        } finally {
-            cb.closeCurrent()
-            a.close()
-        }
-    }
-    cb.failure?.let { throw SevenZipException(it) }
-    if (splitMb > 0) splitFile(out, splitMb * 1024L * 1024L)
-}
-
-internal class Creator(val items: List<Item>, val pw: String?, val keep: List<Int> = emptyList()) :
-    IOutCreateCallback<IOutItemAllFormats>, ICryptoGetTextPassword {
-    var failure: String? = null
-    private var cur: RandomAccessFileInStream? = null
-
-    fun closeCurrent() { runCatching { cur?.close() }; cur = null }
-
-    override fun getItemInformation(index: Int, factory: OutItemFactory<IOutItemAllFormats>): IOutItemAllFormats {
-        if (index < keep.size) return factory.createOutItem(keep[index]) // untouched entry of the old archive
-        val it = items[index - keep.size]
-        return factory.createOutItem().apply {
-            setPropertyPath(it.path)
-            setPropertyIsDir(it.isDir)
-            setPropertyLastModificationTime(Date(it.file.lastModified()))
-            if (!it.isDir) setDataSize(it.file.length())
-        }
-    }
-
-    override fun getStream(index: Int): ISequentialInStream? {
-        closeCurrent()
-        if (index < keep.size) return null
-        val it = items[index - keep.size]
-        if (it.isDir) return null
-        return RandomAccessFileInStream(RandomAccessFile(it.file, "r")).also { s -> cur = s }
-    }
-
-    override fun setOperationResult(ok: Boolean) {
-        closeCurrent()
-        if (!ok && failure == null) failure = "Couldn't add a file to the archive"
-    }
-
-    override fun setTotal(total: Long) {}
-    override fun setCompleted(complete: Long) {}
-    override fun cryptoGetTextPassword(): String? = pw
+enum class Fmt(val ext: String, val label: String, val type: String) {
+    SevenZ("7z", "7z", "7z"),
+    Zip("zip", "ZIP", "zip"),
+    Tar("tar", "TAR", "tar"),
 }
 
 @Composable
@@ -164,7 +59,7 @@ fun CreateDialog(defaultName: String, onCancel: () -> Unit, onOk: (String, Fmt, 
                         visualTransformation = PasswordVisualTransformation(),
                     )
                     if (fmt == Fmt.Zip && pw.isNotEmpty()) {
-                        Text("ZIP passwords use weak legacy encryption. Choose 7z for strong encryption.", style = MaterialTheme.typography.bodySmall)
+                        Text("ZIP is encrypted with AES-256. Older ZIP tools can't open it; 7z works everywhere 7-Zip does.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
