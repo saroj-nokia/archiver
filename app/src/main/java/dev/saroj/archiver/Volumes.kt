@@ -1,6 +1,10 @@
 package dev.saroj.archiver
 
+import net.sf.sevenzipjbinding.IArchiveOpenCallback
+import net.sf.sevenzipjbinding.IArchiveOpenVolumeCallback
+import net.sf.sevenzipjbinding.ICryptoGetTextPassword
 import net.sf.sevenzipjbinding.IInArchive
+import net.sf.sevenzipjbinding.PropID
 import net.sf.sevenzipjbinding.IInStream
 import net.sf.sevenzipjbinding.ISeekableStream
 import net.sf.sevenzipjbinding.SevenZip
@@ -64,10 +68,53 @@ private fun openStream(archive: File): IInStream =
 /** Opens [archive] (single file or split parts), runs [block], and always closes everything. */
 fun <T> withArchive(archive: File, password: String?, block: (IInArchive) -> T): T {
     nativeLibs
+    if (archive.extension.equals("rar", ignoreCase = true)) {
+        val first = archive.rarFirstVolume()
+        val vols = RarVolumes(first, password)
+        try {
+            return SevenZip.openInArchive(null, vols.getStream(first.name), vols).use(block)
+        } finally {
+            vols.close()
+        }
+    }
     val stream = openStream(archive)
     try {
         return SevenZip.openInArchive(null, stream, password).use(block)
     } finally {
         (stream as Closeable).close()
     }
+}
+
+private val RAR_PART = Regex("""(?i)^(.*)\.part0*(\d+)\.rar$""")
+
+/** x.part2.rar -> x.part1.rar (or x.part01.rar); any other file is returned unchanged. */
+fun File.rarFirstVolume(): File {
+    val m = RAR_PART.matchEntire(name) ?: return this
+    if (m.groupValues[2].toInt() == 1) return this
+    val base = m.groupValues[1]
+    return parentFile?.listFiles()?.firstOrNull {
+        RAR_PART.matchEntire(it.name)?.let { x -> x.groupValues[1] == base && x.groupValues[2].toInt() == 1 } == true
+    } ?: this
+}
+
+/** Lets 7-Zip find the next RAR volume by name (x.part2.rar, or x.r00, x.r01 beside x.rar). */
+private class RarVolumes(first: File, val pw: String?) :
+    IArchiveOpenVolumeCallback, IArchiveOpenCallback, ICryptoGetTextPassword, Closeable {
+    private val dir = first.parentFile
+    private var current = first.name
+    private val opened = ArrayList<RandomAccessFileInStream>()
+
+    override fun getProperty(prop: PropID): Any? = if (prop == PropID.NAME) current else null
+
+    override fun getStream(filename: String): IInStream? {
+        val f = File(dir, filename)
+        if (!f.isFile) return null
+        current = filename
+        return RandomAccessFileInStream(RandomAccessFile(f, "r")).also { opened += it }
+    }
+
+    override fun setTotal(files: Long?, bytes: Long?) {}
+    override fun setCompleted(files: Long?, bytes: Long?) {}
+    override fun cryptoGetTextPassword(): String? = pw
+    override fun close() { opened.forEach { runCatching { it.close() } } }
 }

@@ -18,7 +18,7 @@ fun File.isArchive() = isFile && extension.lowercase() in ARCHIVES
 /** Folder name to extract into: "a.7z" -> "a", "a.tar.gz" -> "a", "a.7z.001" -> "a". */
 fun File.stem(): String {
     val n = if (isFirstVolume()) name.substringBeforeLast('.') else name
-    return n.substringBeforeLast('.').removeSuffix(".tar")
+    return n.substringBeforeLast('.').removeSuffix(".tar").replace(Regex("(?i)\\.part0*\\d+$"), "")
 }
 
 enum class Kind { Archive, Apk, Bundle, Image, Video, Audio, Text, Other }
