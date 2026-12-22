@@ -11,7 +11,11 @@ import java.nio.file.attribute.BasicFileAttributes
 
 enum class SortBy { Name, Size, Date, Type }
 
-private val ARCHIVES = setOf("7z", "zip", "rar", "tar", "gz", "tgz", "bz2", "xz", "001")
+private val ARCHIVES = setOf(
+    "7z", "zip", "rar", "tar", "gz", "tgz", "bz2", "xz", "001",
+    "tbz", "tbz2", "txz", "zst", "tzst", "lzma", "z", "taz", "wim", "swm", "esd", "cab", "iso", "udf", "dmg", "vhd", "vhdx", "vmdk",
+    "qcow", "qcow2", "squashfs", "cramfs", "rpm", "deb", "cpio", "ar", "lzh", "lha", "arj", "chm", "xar", "pkg", "msi", "jar",
+)
 
 fun File.isArchive() = isFile && extension.lowercase() in ARCHIVES
 

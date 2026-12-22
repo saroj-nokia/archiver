@@ -120,24 +120,44 @@ fun testArchive(archive: File, password: String?): String {
     return "Archive is OK" + (lines.firstOrNull { it.startsWith("Files:") }?.let { " ($it)" } ?: "")
 }
 
-/** Writes [selected] (all in one folder) to [out]. Throws on failure; partial output and split parts are removed. */
-fun createArchive(selected: List<File>, out: File, fmt: Fmt, level: Int, password: String?, splitMb: Int = 0) {
+/**
+ * Writes [selected] (all in one folder) to [out]. Throws on failure; partial output and split parts are removed.
+ * shortcut: TAR.GZ/BZ2/XZ build the .tar in a hidden temp folder first, so they need free space about the size of the input.
+ */
+fun createArchive(selected: List<File>, out: File, fmt: Fmt, level: Int, password: String?, splitMb: Int = 0, opts: CreateOpts = CreateOpts()) {
     val base = selected.first().parentFile!!
     require(selected.all { it.parentFile == base }) { "Select items from one folder" }
+    require(!fmt.single || (selected.size == 1 && selected[0].isFile)) { "${fmt.label} compresses a single file" }
     val a = mutableListOf("a", "-t${fmt.type}", "-bsp1", "-spd")
-    if (fmt != Fmt.Tar) {
+    if (fmt != Fmt.Tar && fmt != Fmt.Wim) {
         a += "-mx=$level"
-        if (Prefs.threads > 0) a += "-mmt=${Prefs.threads}"
-        if (password != null) { a += "-p$password"; a += if (fmt == Fmt.Zip) "-mem=AES256" else "-mhe=on" }
+        if (Prefs.threads > 0 && fmt != Fmt.Gz) a += "-mmt=${Prefs.threads}"
     }
-    if (splitMb > 0) a += "-v${splitMb}m"
+    if (fmt == Fmt.SevenZ) {
+        if (opts.method.isNotEmpty()) a += "-m0=${opts.method}"
+        if (opts.dictMb > 0 && opts.method != "BZip2") a += "-md=${opts.dictMb}m"
+        if (!opts.solid) a += "-ms=off"
+    }
+    if (fmt == Fmt.Zip && opts.method.isNotEmpty()) a += "-mm=${opts.method}"
+    if (password != null && (fmt == Fmt.SevenZ || fmt == Fmt.Zip)) {
+        a += "-p$password"; a += if (fmt == Fmt.Zip) "-mem=AES256" else "-mhe=on"
+    }
+    if (splitMb > 0 && (fmt == Fmt.SevenZ || fmt == Fmt.Zip || fmt == Fmt.Tar)) a += "-v${splitMb}m"
+    val tmpDir = File(out.parentFile, ".tmp-${System.nanoTime()}")
     try {
-        SevenZ.run(a + listOf("--", out.path) + selected.map { it.name }, cwd = base, strict = true)
+        if (fmt.tar) {
+            // The .tar inside gets the name the user expects after unpacking: x.tar.gz -> x.tar
+            val tar = File(tmpDir.apply { mkdirs() }, out.name.substringBeforeLast('.'))
+            SevenZ.run(listOf("a", "-ttar", "-bsp1", "-spd", "--", tar.path) + selected.map { it.name }, cwd = base, strict = true)
+            SevenZ.run(a + listOf("--", out.path, tar.name), cwd = tmpDir, strict = true)
+        } else {
+            SevenZ.run(a + listOf("--", out.path) + selected.map { it.name }, cwd = base, strict = true)
+        }
     } catch (e: Throwable) {
         out.delete()
         out.parentFile?.listFiles { f -> f.name.startsWith(out.name + ".0") }?.forEach { it.delete() }
         throw e
-    }
+    } finally { tmpDir.rmTree() }
 }
 
 /** Adds [files] (all from one folder) to [archive] under the folder [prefix] ("" = top level). */

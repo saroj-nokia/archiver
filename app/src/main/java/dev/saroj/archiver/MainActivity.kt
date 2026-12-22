@@ -628,15 +628,16 @@ private fun Browser() {
         )
         is Dlg.Create -> CreateDialog(
             d.fs.singleOrNull()?.nameWithoutExtension ?: dir.name.takeIf { dir != root } ?: "archive",
+            d.fs.size == 1 && d.fs[0].isFile,
             { dlg = null },
-        ) { name, fmt, level, pw, split ->
+        ) { name, fmt, level, pw, split, opts ->
             dlg = null
             val target = dir
             work {
                 require('/' !in name) { "Invalid name" }
                 val out = uniqueDest(target, if (name.endsWith(".${fmt.ext}", true)) name else "$name.${fmt.ext}")
                 try {
-                    createArchive(d.fs, out, fmt, level, pw, split)
+                    createArchive(d.fs, out, fmt, level, pw, split, opts)
                 } catch (e: Throwable) {
                     out.delete(); throw e
                 }
