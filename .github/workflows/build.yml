@@ -3,6 +3,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   SEVENZIP_TAG: "26.06"
 
@@ -45,6 +48,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
+
+      - name: Release signing key (only if the secrets exist)
+        shell: bash
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+          KSP: ${{ secrets.KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.KEY_ALIAS }}
+          KP: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            { echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks"; echo "KEYSTORE_PASSWORD=$KSP"; echo "KEY_ALIAS=$KA"; echo "KEY_PASSWORD=$KP"; } >> "$GITHUB_ENV"
+          fi
 
       - name: Build debug and release APKs
         shell: bash

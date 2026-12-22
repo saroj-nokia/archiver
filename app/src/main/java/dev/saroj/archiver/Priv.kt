@@ -131,11 +131,17 @@ private fun parseLs(out: String): List<PNode> = out.lineSequence().mapNotNull { 
     LS.matchEntire(l)?.let { m ->
         val type = m.groupValues[1]
         PNode(m.groupValues[3].substringBefore(" -> "), type == "d" || type == "l", m.groupValues[2].toLongOrNull() ?: 0L)
-    }
+    }?.takeIf { '/' !in it.name && it.name != "." && it.name != ".." } // a hostile file name must not smuggle in a path
 }.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() })).toList()
 
 /** Refuses paths whose deletion could wreck the phone (top-level system folders, whole storage). */
-private fun protectedPath(p: String) = p.trimEnd('/').let { it.isEmpty() || it.count { c -> c == '/' } < 2 || it == "/storage/emulated/0" }
+private fun protectedPath(raw: String): Boolean {
+    val p = java.nio.file.Paths.get(raw).normalize().toString().replaceFirst(Regex("^/sdcard(?=/|$)"), "/storage/emulated/0")
+    val segs = p.split('/').filter { it.isNotEmpty() }
+    val internal = "/storage/emulated/0"
+    // Shared storage: its top folders and Android/data, Android/obb themselves stay; single app folders below them can go.
+    return if (p == internal || p.startsWith("$internal/")) segs.size - 3 < 3 else segs.size < 3
+}
 
 private fun Shell.ok(cmd: String): String {
     val r = run(cmd)

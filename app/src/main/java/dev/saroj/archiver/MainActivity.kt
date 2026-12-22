@@ -549,7 +549,7 @@ private fun Browser() {
         is Dlg.Rename -> InputDialog("Rename", "Name", d.f.name, onCancel = { dlg = null }) { n ->
             dlg = null
             work {
-                require(n.isNotBlank() && '/' !in n) { "Invalid name" }
+                require(n.isNotBlank() && '/' !in n && n != "." && n != "..") { "Invalid name" }
                 val to = File(d.f.parentFile, n)
                 check(!to.exists()) { "$n already exists" }
                 check(d.f.renameTo(to)) { "Couldn't rename ${d.f.name}" }
@@ -560,7 +560,7 @@ private fun Browser() {
             dlg = null
             val parent = dir
             work {
-                require(n.isNotBlank() && '/' !in n) { "Invalid name" }
+                require(n.isNotBlank() && '/' !in n && n != "." && n != "..") { "Invalid name" }
                 val f = File(parent, n)
                 check(!f.exists()) { "$n already exists" }
                 check(f.mkdir()) { "Couldn't create $n" }

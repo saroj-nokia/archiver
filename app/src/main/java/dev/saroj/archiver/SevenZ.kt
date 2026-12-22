@@ -53,7 +53,7 @@ object SevenZ {
     fun <T> withList(paths: Collection<String>, block: (File) -> T): T {
         val f = File.createTempFile("list", ".txt", tmp)
         try {
-            f.writeText(paths.joinToString("\n"), Charsets.UTF_8)
+            f.writeText(paths.filter { '\n' !in it && '\r' !in it }.joinToString("\n"), Charsets.UTF_8) // one name per line; a name with a line break can't be addressed
             return block(f)
         } finally { f.delete() }
     }
@@ -104,6 +104,12 @@ fun listArchive(archive: File, password: String?): List<ArcEntry> {
 fun extractArchive(archive: File, to: File, password: String?, paths: Collection<String>? = null) {
     val created = !to.exists()
     try {
+        // Zip-bomb guard: refuse when the unpacked size can't fit in the free space (listing also asks for the password early).
+        val need = listArchive(archive, password).filter { paths == null || it.path in paths }.sumOf { it.size }
+        val free = generateSequence(to) { it.parentFile }.first { it.exists() }.usableSpace
+        require(need <= free - (32L shl 20)) {
+            "Not enough free space: needs ${need shr 20} MB, ${free shr 20} MB free."
+        }
         val base = listOf("x", "-y", "-aou", "-bsp1", "-spd", "-o${to.path}") + pwArg(password)
         val src = listOf("--", archive.rarFirstVolume().path)
         if (paths == null) SevenZ.run(base + src, strict = true)

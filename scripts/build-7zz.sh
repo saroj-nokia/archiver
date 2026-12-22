@@ -12,6 +12,8 @@ echo "NDK: $NDK"
 
 rm -rf 7zip-src "$OUT"
 git clone -q --depth 1 --branch "$TAG" https://github.com/ip7z/7zip 7zip-src
+# A tag can be moved; refuse any source that isn't the exact commit we reviewed.
+[ "$(git -C 7zip-src rev-parse HEAD)" = d3296e39e1f1f92c7b41c0c3848e65640428d42d ] || { echo "7-Zip $TAG source does not match the pinned commit"; exit 1; }
 
 build() { # abi, clang triple, makefile
   local abi=$1 triple=$2 mak=$3

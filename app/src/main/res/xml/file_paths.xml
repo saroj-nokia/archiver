@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <root-path name="root" path="/" />
+    <!-- Only user storage and the archive-preview cache can be handed to other apps; never the app's own data. -->
+    <root-path name="storage" path="storage/" />
+    <cache-path name="preview" path="preview/" />
 </paths>

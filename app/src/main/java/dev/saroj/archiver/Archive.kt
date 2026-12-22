@@ -127,7 +127,12 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
                 runCatching {
                     val dest = File(ctx.cacheDir, "preview/${System.nanoTime()}")
                     extractArchive(archive, dest, pw, pathsOf(setOf(n.path)))
-                    File(dest, n.path)
+                    val out = File(dest, n.path)
+                    // never open a link that points outside the preview folder
+                    require(!java.nio.file.Files.isSymbolicLink(out.toPath()) && out.canonicalPath.startsWith(dest.canonicalPath + File.separator)) {
+                        "Unsafe link in archive"
+                    }
+                    out
                 }
             }
             busy = false
