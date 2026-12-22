@@ -32,8 +32,34 @@ jobs:
           name: 7zz-android
           path: native-out
 
+  payload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: payload-out
+          key: payload-${{ hashFiles('scripts/build-payload.sh') }}
+      - uses: actions/setup-go@v5
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          go-version: stable
+      - name: Build payload-dumper-go for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: scripts/build-payload.sh 2>&1 | tee payload.log
+      - name: Show payload build errors as annotations
+        if: failure()
+        shell: bash
+        run: echo "::error title=payload::$(grep -iE 'error|undefined|cannot|fatal|\*\*\*' payload.log | head -12 | tr '\n' '|')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payload-android
+          path: payload-out
+
   apk:
-    needs: native
+    needs: [native, payload]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

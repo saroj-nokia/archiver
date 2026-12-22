@@ -7,3 +7,8 @@ local.properties
 app/src/main/jniLibs/
 native-out/
 7zip-src/
+payload-out/
+payload-src/
+xz-src/
+xz-build/
+xz-install/
