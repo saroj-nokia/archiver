@@ -4,7 +4,7 @@
 set -euo pipefail
 
 PDG_COMMIT=c3a50ba8d784764c06143c1f82971cd81a77f9d6   # ssut/payload-dumper-go, reviewed
-XZ_COMMIT=80e7533bc96c65e7918d5ba09bb46c2d2d9e7c77    # tukaani-project/xz v5.8.5
+XZ_COMMIT=4ff438ec456af147cd881dc2e168c7d555ef5b51    # tukaani-project/xz v5.8.5
 NDK=${ANDROID_NDK_LATEST_HOME:-$(ls -d "${ANDROID_HOME:?}"/ndk/* | sort -V | tail -1)}
 BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 API=31
