@@ -40,7 +40,7 @@ jobs:
         id: cache
         with:
           path: payload-out
-          key: payload-${{ hashFiles('scripts/build-payload.sh') }}
+          key: payload-${{ hashFiles('scripts/build-payload.sh', 'scripts/qsort_r_shim.c') }}
       - uses: actions/setup-go@v5
         if: steps.cache.outputs.cache-hit != 'true'
         with:
