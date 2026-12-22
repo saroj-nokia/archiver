@@ -185,6 +185,7 @@ private sealed interface Dlg {
     data class OpenAs(val f: File) : Dlg
     data class Create(val fs: List<File>) : Dlg
     data class Options(val fs: List<File>) : Dlg
+    data class Notice(val title: String, val text: String) : Dlg
     data class Info(val f: File) : Dlg
 }
 
@@ -256,6 +257,7 @@ private fun Browser() {
             val err = withContext(Dispatchers.IO) { runCatching { extractArchive(archive, to, pw) }.exceptionOrNull() }
             busy = false; tick++
             if (err == null) snack.showSnackbar("Extracted to ${to.name}")
+            else if (err is NotEnoughSpace) dlg = Dlg.Notice("Not enough storage", err.message.orEmpty())
             else dlg = Dlg.Password(archive, to, err.message ?: err.toString())
         }
     }
@@ -514,6 +516,12 @@ private fun Browser() {
 
     when (val d = dlg) {
         null -> {}
+        is Dlg.Notice -> AlertDialog(
+            onDismissRequest = { dlg = null },
+            title = { Text(d.title) },
+            text = { Text(d.text) },
+            confirmButton = { TextButton({ dlg = null }) { Text("OK") } },
+        )
         is Dlg.Info -> InfoDialog(d.f) { dlg = null }
         is Dlg.Options -> {
             val fs = d.fs

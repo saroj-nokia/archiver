@@ -11,6 +11,12 @@ import java.nio.file.Files
 /** Percent done of the running 7-Zip job; -1 = unknown. Read from the UI, written from the worker thread. */
 object Progress { var pct by mutableIntStateOf(-1) }
 
+private fun humanSize(b: Long) = if (b >= 1L shl 30) "%.1f GB".format(b / (1L shl 30).toDouble()) else "${b shr 20} MB"
+
+/** The archive's unpacked size is bigger than the free storage (a zip bomb, or simply too big for this phone). */
+class NotEnoughSpace(val need: Long, val free: Long) :
+    IOException("This archive unpacks to ${humanSize(need)}, but only ${humanSize(free)} of storage is free. It was not extracted.")
+
 class ArcEntry(val path: String, val isDir: Boolean, val size: Long, val time: java.util.Date? = null)
 
 /** Runs the official 7-Zip command line tool (7zz, built unmodified from the 7-Zip sources, shipped as lib7zz.so). */
@@ -107,9 +113,7 @@ fun extractArchive(archive: File, to: File, password: String?, paths: Collection
         // Zip-bomb guard: refuse when the unpacked size can't fit in the free space (listing also asks for the password early).
         val need = listArchive(archive, password).filter { paths == null || it.path in paths }.sumOf { it.size }
         val free = generateSequence(to) { it.parentFile }.first { it.exists() }.usableSpace
-        require(need <= free - (32L shl 20)) {
-            "Not enough free space: needs ${need shr 20} MB, ${free shr 20} MB free."
-        }
+        if (need > free - (32L shl 20)) throw NotEnoughSpace(need, free)
         val base = listOf("x", "-y", "-aou", "-bsp1", "-spd", "-o${to.path}") + pwArg(password)
         val src = listOf("--", archive.rarFirstVolume().path)
         if (paths == null) SevenZ.run(base + src, strict = true)

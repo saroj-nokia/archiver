@@ -86,6 +86,7 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
     var pw by remember { mutableStateOf<String?>(null) }
     var askPw by remember { mutableStateOf<String?>(null) } // error text while the password dialog is up
     var retry by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var space by remember { mutableStateOf<String?>(null) } // storage warning
     var cur by remember { mutableStateOf("") }
     var sel by remember { mutableStateOf(emptySet<String>()) }
     var busy by remember { mutableStateOf(false) }
@@ -111,7 +112,10 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
             val r = withContext(Dispatchers.IO) { runCatching(op) }
             busy = false
             r.onSuccess { sel = emptySet(); reload++; snack.showSnackbar(it) }
-                .onFailure { askPw = it.message ?: "Failed"; retry = { run(op) } }
+                .onFailure {
+                    if (it is NotEnoughSpace) space = it.message
+                    else { askPw = it.message ?: "Failed"; retry = { run(op) } }
+                }
         }
     }
 
@@ -136,7 +140,7 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
                 }
             }
             busy = false
-            r.onSuccess { onOpen(it) }.onFailure { snack.showSnackbar(it.message ?: "Couldn't open ${n.name}") }
+            r.onSuccess { onOpen(it) }.onFailure { if (it is NotEnoughSpace) space = it.message else snack.showSnackbar(it.message ?: "Couldn't open ${n.name}") }
         }
     }
 
@@ -218,6 +222,14 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
         }
     }
 
+    space?.let { m ->
+        AlertDialog(
+            onDismissRequest = { space = null },
+            title = { Text("Not enough storage") },
+            text = { Text(m) },
+            confirmButton = { TextButton({ space = null }) { Text("OK") } },
+        )
+    }
     if (askDelete) AlertDialog(
         onDismissRequest = { askDelete = false },
         title = { Text("Delete ${sel.size} item(s) from the archive?") },
