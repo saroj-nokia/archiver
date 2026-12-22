@@ -134,8 +134,13 @@ fun createArchive(selected: List<File>, out: File, fmt: Fmt, level: Int, passwor
         if (Prefs.threads > 0 && fmt != Fmt.Gz) a += "-mmt=${Prefs.threads}"
     }
     if (fmt == Fmt.SevenZ) {
-        if (opts.method.isNotEmpty()) a += "-m0=${opts.method}"
-        if (opts.dictMb > 0 && opts.method != "BZip2") a += "-md=${opts.dictMb}m"
+        // PPMd takes its memory size as a method parameter; the other methods use -md (dictionary).
+        a += when {
+            opts.method == "PPMd" && opts.dictMb > 0 -> listOf("-m0=PPMd:mem=${opts.dictMb}m")
+            opts.method.isNotEmpty() -> listOf("-m0=${opts.method}") + if (opts.dictMb > 0 && opts.method != "BZip2") listOf("-md=${opts.dictMb}m") else emptyList()
+            opts.dictMb > 0 -> listOf("-md=${opts.dictMb}m")
+            else -> emptyList()
+        }
         if (!opts.solid) a += "-ms=off"
     }
     if (fmt == Fmt.Zip && opts.method.isNotEmpty()) a += "-mm=${opts.method}"
