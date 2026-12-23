@@ -14,8 +14,9 @@ android {
         applicationId = "dev.saroj.archiver"
         minSdk = 31 // Android 12
         targetSdk = 36 // shortcut: raise to 37 once CI's SDK has it; Android 17 runs 36 fine
-        versionCode = 1
-        versionName = "0.1.0"
+        // Bump both on every change to app code and add a line to app/src/main/assets/CHANGELOG.md (shown in Settings > What's new).
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 

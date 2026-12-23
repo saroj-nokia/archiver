@@ -14,3 +14,7 @@ RAR archives can be read but not created: the UnRAR licence forbids building a R
 Archives are handled by the official 7-Zip 26.06 command line tool, built in CI from source (`scripts/build-7zz.sh`).
 
 Licence: GPL-3.0-or-later, with an additional permission for 7-Zip/unRAR components. See `LICENSE` and `NOTICE.md`.
+
+## Changes
+
+See [CHANGELOG](app/src/main/assets/CHANGELOG.md); it is also shown in the app under Settings > What's new. Every change to app code bumps `versionCode`/`versionName` in `app/build.gradle.kts` and adds a line there.

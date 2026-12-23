@@ -1,0 +1,25 @@
+## 0.2.0 - 2026-12-23
+- New: extract partitions from an OTA payload.bin (picker, progress, free-space check). Works on payload.bin itself or on a ROM zip that contains one.
+- New: open text, images, video, audio and PDF files inside an archive without extracting them first. Back returns to the archive; the temporary copy is deleted.
+- New: what's new screen (Settings) and a version number that changes with every update.
+- Fix: payload.bin extraction failed because the helper program was missing from the APK.
+- Fix: opening, extracting or deleting a single file inside an archive did nothing (and delete said it worked). Both now work, and a name that is not found gives an error.
+- Fix: files that are not clean UTF-8 text (for example care_map.pb) failed with "Input length = 1". They now open read-only.
+
+## Before 0.2.0 (versions were not tracked)
+2026-12-22
+- Security hardening: narrower file sharing scope, safer root/Shizuku path handling, symlink guard, pinned 7-Zip source, optional release signing.
+- Warning dialog when an archive would unpack to more than the free storage (zip-bomb guard).
+- More archive types in the browser. Create TAR.GZ, TAR.BZ2, TAR.XZ, GZ, BZ2, XZ and WIM. ZIP method, 7z method, dictionary and solid options.
+- Fix: 7z PPMd memory setting.
+
+2026-12-20
+- 7-Zip 26.06 (built in CI) replaces the old 7-Zip 16.02 library.
+- Open APK and split-APK bundles as archives. Multi-part RAR volumes.
+- Progress bar for extract and create. Install result as a notification and as a popup, with the reason when it fails.
+- Options sheet on long-press, file info dialog (audio, video, images, APK, PDF), no action bar. UI follows the system display and font size.
+- PDF viewer: scroll, sharp pinch zoom, go to page, night mode. Fixed blank pages and choppy zoom.
+- Memory leak fix (Shizuku binding). R8 release build. GPL-3.0-or-later licence.
+
+2026-12-19
+- First builds: Material 3 file browser, extraction, text editor, image/video/audio viewers, APK and split-APK installer, archive browsing and creation (7z, zip, tar), archive test, add/delete entries, split volumes, settings, storage volumes, favorites, tabs, root and Shizuku browsing.
