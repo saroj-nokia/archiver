@@ -127,7 +127,7 @@ fun UpdateRow() {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("${r.size shr 20} MB download", style = MaterialTheme.typography.labelMedium)
-                    Text(r.notes, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(r.notes.replace(Regex("(?m)^- "), "\u2022 "), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {

@@ -92,7 +92,8 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> {
                 val pkg = i.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME)
                 val label = pkg?.let { runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(it, 0)) }.getOrNull() }
-                notify(c, "Installed ${label ?: pkg ?: "app"}", pkg.orEmpty(), true)
+                val ver = pkg?.let { runCatching { c.packageManager.getPackageInfo(it, 0) }.getOrNull() }?.let { "Version ${it.versionName} (${it.longVersionCode})" }
+                notify(c, "Installed ${label ?: pkg ?: "app"}", listOfNotNull(ver, pkg).joinToString("\n"), true)
             }
             else -> {
                 val st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)

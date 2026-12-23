@@ -85,7 +85,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         lines.filter { it.isNotBlank() }.forEach {
                             if (it.startsWith("## ")) Text(it.drop(3), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            else Text(it, style = MaterialTheme.typography.bodySmall)
+                            else Text(if (it.startsWith("- ")) "\u2022 " + it.drop(2) else it, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 },
