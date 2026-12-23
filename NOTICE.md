@@ -16,6 +16,7 @@ own projects, and their own licences apply to them.
 | Component | Licence |
 |---|---|
 | 7-Zip 26.06 (`7zz`, built unmodified from github.com/ip7z/7zip tag 26.06 by `scripts/build-7zz.sh`, shipped as `lib7zz.so` and run as a separate program) | GNU LGPL 2.1 or later; unRAR restriction below for the RAR code; BSD-3-Clause for the LZFSE and Zstandard decoders; BSD-2-Clause for Xxh64 |
+| payload-dumper-go (built unmodified from github.com/ssut/payload-dumper-go at a pinned commit by `scripts/build-payload.sh`, shipped as `libpayload.so`, run as a separate program) with liblzma from XZ Utils 5.8.5, zstd, brotli, protobuf and other Go libraries | Apache License 2.0 for payload-dumper-go; liblzma 0BSD/public domain; others permissive (BSD/MIT) |
 | Jetpack Compose, AndroidX, Media3 | Apache License 2.0 |
 | Coil | Apache License 2.0 |
 | Shizuku API | MIT |

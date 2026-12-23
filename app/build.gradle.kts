@@ -44,7 +44,7 @@ android {
         compose = true
         aidl = true
     }
-    packaging { jniLibs { useLegacyPackaging = true } } // lib7zz.so is a program: it must exist as a file to be started
+    packaging { jniLibs { keepDebugSymbols += setOf("**/lib7zz.so", "**/libpayload.so"); useLegacyPackaging = true } } // lib7zz.so is a program: it must exist as a file to be started
 }
 
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }

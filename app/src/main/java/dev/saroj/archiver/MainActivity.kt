@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Prefs.init(applicationContext)
         SevenZ.init(applicationContext)
+        Payload.init(applicationContext)
         if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             val ctx = LocalContext.current
@@ -186,6 +187,7 @@ private sealed interface Dlg {
     data class Create(val fs: List<File>) : Dlg
     data class Options(val fs: List<File>) : Dlg
     data class Notice(val title: String, val text: String) : Dlg
+    data class Payload(val f: File) : Dlg
     data class Info(val f: File) : Dlg
 }
 
@@ -285,6 +287,7 @@ private fun Browser() {
     }
 
     fun openFile(f: File) {
+        if (f.name.equals("payload.bin", true)) { dlg = Dlg.Payload(f); return }
         when (f.kind()) {
             Kind.Archive -> viewer = View.Archive(f)
             Kind.Apk, Kind.Bundle -> { viewer = null; dlg = Dlg.Install(f) }
@@ -516,6 +519,11 @@ private fun Browser() {
 
     when (val d = dlg) {
         null -> {}
+        is Dlg.Payload -> PayloadDialog(d.f, { dlg = null }) { parts, sizes ->
+            dlg = null
+            val out = uniqueDest(d.f.parentFile ?: root, (if (d.f.extension == "bin") "payload" else d.f.stem()) + " images")
+            work { Payload.extract(d.f, out, parts, sizes); "Extracted ${parts.size} partition(s) to ${out.name}" }
+        }
         is Dlg.Notice -> AlertDialog(
             onDismissRequest = { dlg = null },
             title = { Text(d.title) },
@@ -526,6 +534,7 @@ private fun Browser() {
         is Dlg.Options -> {
             val fs = d.fs
             val one = fs.singleOrNull()
+            val isPayload = remember(one) { one != null && hasPayload(one) }
             val R: @Composable (String, () -> Unit) -> Unit = { t, act -> OptionRow(t) { dlg = null; act() } }
             ModalBottomSheet(onDismissRequest = { dlg = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -541,6 +550,7 @@ private fun Browser() {
                             R("Open as archive") { viewer = View.Archive(one) }
                         }
                         if (one.kind() == Kind.Archive || one.kind() == Kind.Bundle) R("Extract…") { dlg = Dlg.Extract(one) }
+                        if (isPayload) R("Extract payload partitions…") { dlg = Dlg.Payload(one) }
                     }
                     R(if (sel.isEmpty()) "Select" else "Select all") { sel = if (sel.isEmpty()) fs.toSet() else files.toSet() }
                     R("Copy") { clip = fs to false; sel = emptySet() }
