@@ -28,4 +28,4 @@ Release APKs must be signed with your own key. Create it once, on your own machi
 
 In the GitHub repo, Settings > Secrets and variables > Actions, add: `KEYSTORE_B64` (the base64 output), `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`archiver`), `KEY_PASSWORD`.
 
-To publish: bump the version, push, then `git tag v0.3.0 && git push origin v0.3.0`. CI builds, checks the signature, and creates the GitHub release that Settings > Check for updates reads.
+To publish: bump `versionName`/`versionCode` and push to `main`. When that version has no GitHub release yet, CI builds, checks the signature (debug-signed builds are refused) and creates release `vX.Y.Z` with the APK. Settings > Check for updates reads it.
