@@ -111,6 +111,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set +e +o pipefail # report only; never fail the build
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
           rm -rf y; mkdir y
           msg=$(unzip -l "$apk" 'lib/*' | awk '{print $1, $4}' | tr '\n' ';')
