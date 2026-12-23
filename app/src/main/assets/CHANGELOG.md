@@ -1,3 +1,6 @@
+## 0.4.2 - 2026-12-23
+- Fix: with the app set to Light while the phone is in dark mode (or the other way round), the status bar icons (clock, battery, signal) were invisible. They now follow the app theme.
+
 ## 0.4.1 - 2026-12-23
 - Settings redesigned: grouped sections (Appearance, Archives, App) with icons, segmented choices and one-line explanations. Check for updates, What's new and About are now list rows.
 
