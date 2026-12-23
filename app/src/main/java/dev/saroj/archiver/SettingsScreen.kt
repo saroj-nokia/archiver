@@ -72,6 +72,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                 "Default compression level",
                 listOf(0 to "Store", 1 to "Fast", 5 to "Normal", 9 to "Maximum"), Prefs.level, Prefs::putLevel,
             )
+            UpdateRow()
             val ctx = LocalContext.current
             var news by remember { mutableStateOf(false) }
             val ver = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } }

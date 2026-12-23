@@ -18,3 +18,14 @@ Licence: GPL-3.0-or-later, with an additional permission for 7-Zip/unRAR compone
 ## Changes
 
 See [CHANGELOG](app/src/main/assets/CHANGELOG.md); it is also shown in the app under Settings > What's new. Every change to app code bumps `versionCode`/`versionName` in `app/build.gradle.kts` and adds a line there.
+
+## Release signing and publishing
+
+Release APKs must be signed with your own key. Create it once, on your own machine, and keep the file and passwords safe (if you lose the key, installed copies can no longer be updated):
+
+    keytool -genkeypair -v -keystore archiver-release.jks -alias archiver -keyalg RSA -keysize 4096 -validity 36500
+    base64 -w0 archiver-release.jks
+
+In the GitHub repo, Settings > Secrets and variables > Actions, add: `KEYSTORE_B64` (the base64 output), `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`archiver`), `KEY_PASSWORD`.
+
+To publish: bump the version, push, then `git tag v0.3.0 && git push origin v0.3.0`. CI builds, checks the signature, and creates the GitHub release that Settings > Check for updates reads.

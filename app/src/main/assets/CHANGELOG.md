@@ -1,3 +1,8 @@
+## 0.3.0 - 2026-12-23
+- New: Settings > Check for updates. Reads this app's GitHub releases, shows the release notes, downloads the APK, checks its SHA-256 and package, then installs it. Only runs when you tap it.
+- The app now has the INTERNET permission, used only for that button.
+- Release builds are published from version tags (vX.Y.Z) and must be signed with the release key.
+
 ## 0.2.0 - 2026-12-23
 - New: extract partitions from an OTA payload.bin (picker, progress, free-space check). Works on payload.bin itself or on a ROM zip that contains one.
 - New: open text, images, video, audio and PDF files inside an archive without extracting them first. Back returns to the archive; the temporary copy is deleted.
