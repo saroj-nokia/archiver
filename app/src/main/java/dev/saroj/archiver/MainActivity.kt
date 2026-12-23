@@ -228,6 +228,7 @@ private fun Browser() {
         .maxByOrNull { it.path.length } ?: root
     val vname = vols.firstOrNull { it.second == vroot }?.first ?: "Storage"
     var query by remember { mutableStateOf<String?>(null) }
+    var overlay by remember { mutableStateOf<View?>(null) }
     var sel by remember { mutableStateOf(emptySet<File>()) }
     var clip by remember { mutableStateOf<Pair<List<File>, Boolean>?>(null) } // files, isCut
     var dlg by remember { mutableStateOf<Dlg?>(null) }
@@ -311,16 +312,56 @@ private fun Browser() {
         }
     }
 
+    /** Files opened from inside an archive: shown on top, so Back returns to the archive, and their temp copy is deleted on close. */
+    fun openPreview(f: File) {
+        overlay = when (f.kind()) {
+            Kind.Image -> View.Images(listOf(f), 0)
+            Kind.Video, Kind.Audio -> View.Media(f)
+            Kind.Text -> View.TextDoc(f)
+            Kind.Pdf -> View.Pdf(f)
+            Kind.Archive -> View.Archive(f)
+            else -> null
+        }
+        if (overlay == null) openFile(f)
+    }
+
+    fun closeOverlay() {
+        val root = File(ctx.cacheDir, "preview")
+        val f = when (val o = overlay) {
+            is View.TextDoc -> o.f; is View.Images -> o.fs.firstOrNull(); is View.Media -> o.f
+            is View.Pdf -> o.f; is View.Archive -> o.f; else -> null
+        }
+        overlay = null
+        if (f != null && f.path.startsWith(root.path + File.separator)) {
+            val dir = File(root, f.relativeTo(root).path.substringBefore('/'))
+            scope.launch(Dispatchers.IO) { runCatching { dir.rmTree() } }
+        }
+    }
+
     val v = viewer
     if (v != null) {
+        Box(Modifier.fillMaxSize()) {
         when (v) {
             is View.TextDoc -> TextScreen(v.f) { viewer = null }
             is View.Images -> ImageScreen(v.fs, v.i) { viewer = null }
             is View.Media -> MediaScreen(v.f) { viewer = null }
             is View.Pdf -> PdfScreen(v.f) { viewer = null }
-            is View.Archive -> ArchiveScreen(v.f, clip?.first, { viewer = null }) { openFile(it) }
+            is View.Archive -> ArchiveScreen(v.f, clip?.first, { viewer = null }) { openPreview(it) }
             is View.Config -> SettingsScreen { viewer = null }
             is View.Priv -> PrivScreen(dir, clip?.first) { viewer = null }
+        }
+        overlay?.let { o ->
+            Surface(Modifier.fillMaxSize()) {
+                when (o) {
+                    is View.TextDoc -> TextScreen(o.f) { closeOverlay() }
+                    is View.Images -> ImageScreen(o.fs, o.i) { closeOverlay() }
+                    is View.Media -> MediaScreen(o.f) { closeOverlay() }
+                    is View.Pdf -> PdfScreen(o.f) { closeOverlay() }
+                    is View.Archive -> ArchiveScreen(o.f, null, { closeOverlay() }) { openPreview(it) }
+                    else -> {}
+                }
+            }
+        }
         }
         return
     }
