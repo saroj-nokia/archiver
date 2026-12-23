@@ -1,3 +1,6 @@
+## 0.4.3 - 2026-12-23
+- Fix: creating a 7z, ZIP or TAR archive showed an error with a path like .tmp-123 and the new archive did not appear in the list. The archive was written, but cleaning up a temporary folder that was never needed reported a failure. (Introduced in the version with TAR.GZ/BZ2/XZ support.)
+
 ## 0.4.2 - 2026-12-23
 - Fix: with the app set to Light while the phone is in dark mode (or the other way round), the status bar icons (clock, battery, signal) were invisible. They now follow the app theme.
 

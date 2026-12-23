@@ -87,6 +87,7 @@ fun uniqueDest(dir: File, name: String): File {
 
 /** Deletes a file or folder. Symlinks are removed, never followed. */
 fun File.rmTree() {
+    if (!Files.exists(toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) return // nothing to remove is fine (walkFileTree would throw)
     Files.walkFileTree(toPath(), object : SimpleFileVisitor<Path>() {
         override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
             Files.delete(file); return FileVisitResult.CONTINUE
