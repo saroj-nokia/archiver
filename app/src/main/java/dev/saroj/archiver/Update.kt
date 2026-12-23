@@ -1,15 +1,17 @@
 package dev.saroj.archiver
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -106,19 +108,23 @@ fun UpdateRow() {
     var pct by remember { mutableIntStateOf(-1) }
 
     fun fail(e: Throwable) { msg = e.message ?: "Update failed" }
+    val ver = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } }
     Column {
-        OutlinedButton({
-            scope.launch {
-                busy = true
-                runCatching { withContext(Dispatchers.IO) { Updater.latest() } }
-                    .onSuccess { r ->
-                        val mine = ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
-                        if (r != null && r.code > mine) found = r else msg = "You have the latest version."
-                    }.onFailure(::fail)
-                busy = false
-            }
-        }, enabled = !busy) { Text("Check for updates") }
-        if (pct >= 0) LinearProgressIndicator({ pct / 100f }, Modifier.fillMaxWidth().padding(top = 8.dp))
+        SettingRow(
+            "Check for updates", if (busy && pct < 0) "Checking..." else "Version $ver", Icons.Default.SystemUpdate,
+            Modifier.clickable(enabled = !busy) {
+                scope.launch {
+                    busy = true
+                    runCatching { withContext(Dispatchers.IO) { Updater.latest() } }
+                        .onSuccess { r ->
+                            val mine = ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+                            if (r != null && r.code > mine) found = r else msg = "You have the latest version."
+                        }.onFailure(::fail)
+                    busy = false
+                }
+            },
+        )
+        if (pct >= 0) LinearProgressIndicator({ pct / 100f }, Modifier.fillMaxWidth().padding(horizontal = 16.dp))
     }
     found?.let { r ->
         AlertDialog(

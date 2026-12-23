@@ -1,3 +1,6 @@
+## 0.4.1 - 2026-12-23
+- Settings redesigned: grouped sections (Appearance, Archives, App) with icons, segmented choices and one-line explanations. Check for updates, What's new and About are now list rows.
+
 ## 0.4.0 - 2026-12-23
 - New: Settings > About and credits. Shows the version, the licence, the source link, and credits for the projects Archiver is built on (7-Zip, payload-dumper-go, XZ Utils, Compose, Media3, Coil, Shizuku and more) with their authors and licences.
 
