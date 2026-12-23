@@ -35,11 +35,12 @@ build() { # abi triple goarch
   cmake --install "xz-build/$abi"
   mkdir -p "$OUT/$abi"
   "$BIN/${triple}${API}-clang" -c -O2 -fPIC -o "xz-build/$abi/qsort_r_shim.o" scripts/qsort_r_shim.c
+  "$BIN/llvm-ar" rcs "xz-build/$abi/libqsortr.a" "xz-build/$abi/qsort_r_shim.o"
   (
     cd payload-src
     GOOS=android GOARCH=$goarch CGO_ENABLED=1 \
     CC="$BIN/${triple}${API}-clang" CXX="$BIN/${triple}${API}-clang++" \
-    CGO_CFLAGS="-I$prefix/include -O2" CGO_LDFLAGS="-L$prefix/lib $ROOT/xz-build/$abi/qsort_r_shim.o" \
+    CGO_CFLAGS="-I$prefix/include -O2" CGO_LDFLAGS="-L$prefix/lib -L$ROOT/xz-build/$abi -lqsortr" \
     PKG_CONFIG_PATH="$prefix/lib/pkgconfig" \
     go build -trimpath -buildmode=pie -ldflags "-s -w -extldflags=-Wl,-z,max-page-size=16384" -o "$OUT/$abi/libpayload.so" .
   )
