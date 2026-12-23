@@ -107,6 +107,20 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
 
+      - name: Report native libraries in the APK
+        if: always()
+        shell: bash
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          rm -rf y; mkdir y
+          msg=$(unzip -l "$apk" 'lib/*' | awk '{print $1, $4}' | tr '\n' ';')
+          unzip -q "$apk" 'lib/arm64-v8a/*' -d y || true
+          RE=$(ls $ANDROID_HOME/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf | tail -1)
+          for f in y/lib/arm64-v8a/lib7zz.so y/lib/arm64-v8a/libpayload.so; do
+            msg="$msg | $f: $("$RE" -lW "$f" 2>&1 | grep -E 'INTERP|Requesting' -A1 | tr '\n' ' ') NEEDED: $("$RE" -d "$f" 2>&1 | grep NEEDED | tr '\n' ' ')"
+          done
+          echo "::notice title=libs::$msg"
+
       # Fails the build if any native library is not ready for 16KB memory pages.
       - name: Check 16KB page alignment
         shell: bash
