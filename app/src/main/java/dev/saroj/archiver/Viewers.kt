@@ -75,7 +75,7 @@ import java.nio.file.StandardCopyOption
 
 private const val MAX_TEXT = 1_000_000L
 
-/** Text viewer/editor. Only strict UTF-8 text up to 1 MB opens, so saving can never corrupt a file. */
+/** Text viewer/editor up to 1 MB. Only strict UTF-8 is editable; anything else opens read-only, so saving can never corrupt a file. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TextScreen(f: File, onClose: () -> Unit) {
@@ -85,15 +85,22 @@ fun TextScreen(f: File, onClose: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var askDiscard by remember { mutableStateOf(false) }
+    var readOnly by remember { mutableStateOf(false) }
 
     LaunchedEffect(f) {
         withContext(Dispatchers.IO) {
             runCatching {
                 require(f.length() <= MAX_TEXT) { "Larger than 1 MB. Use \"Other app\" to open it." }
                 val b = f.readBytes()
-                require(b.take(8192).none { it == 0.toByte() }) { "This looks like a binary file." }
-                Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b)).toString()
+                // Not clean UTF-8 (e.g. .pb): show what is readable, read-only, so saving can't corrupt the file.
+                runCatching {
+                    require(b.take(8192).none { it == 0.toByte() })
+                    Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b)).toString()
+                }.getOrElse {
+                    readOnly = true
+                    String(b, Charsets.UTF_8).map { c -> if (c < ' ' && c != '\n' && c != '\t') '\u00b7' else c }.joinToString("")
+                }
             }
         }.fold({ orig = it; text = it }, { error = it.message ?: "Can't read this file" })
     }
@@ -132,6 +139,7 @@ fun TextScreen(f: File, onClose: () -> Unit) {
             else -> TextField(
                 value = text,
                 onValueChange = { text = it },
+                readOnly = readOnly,
                 modifier = Modifier.padding(pad).fillMaxSize(),
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
                 colors = TextFieldDefaults.colors(
