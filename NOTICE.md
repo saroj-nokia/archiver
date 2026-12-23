@@ -13,6 +13,8 @@ own projects, and their own licences apply to them.
 
 ## Third-party components
 
+The same credits are shown in the app under Settings > About and credits (`About.kt`); keep both in step.
+
 | Component | Licence |
 |---|---|
 | 7-Zip 26.06 (`7zz`, built unmodified from github.com/ip7z/7zip tag 26.06 by `scripts/build-7zz.sh`, shipped as `lib7zz.so` and run as a separate program) | GNU LGPL 2.1 or later; unRAR restriction below for the RAR code; BSD-3-Clause for the LZFSE and Zstandard decoders; BSD-2-Clause for Xxh64 |
@@ -20,6 +22,7 @@ own projects, and their own licences apply to them.
 | Jetpack Compose, AndroidX, Media3 | Apache License 2.0 |
 | Coil | Apache License 2.0 |
 | Shizuku API | MIT |
+| Kotlin and kotlinx.coroutines | Apache License 2.0 |
 
 ## unRAR restriction (applies to the RAR decoder inside 7-Zip)
 

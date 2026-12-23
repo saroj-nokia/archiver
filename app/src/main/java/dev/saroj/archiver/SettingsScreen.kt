@@ -43,9 +43,15 @@ private fun Choice(title: String, options: List<Pair<Int, String>>, value: Int, 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onClose: () -> Unit) {
+    var about by remember { mutableStateOf(false) }
+    if (about) AboutScreen { about = false } else SettingsMain(onClose) { about = true }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
     BackHandler(onBack = onClose)
     Scaffold(
         topBar = {
@@ -77,6 +83,7 @@ fun SettingsScreen(onClose: () -> Unit) {
             var news by remember { mutableStateOf(false) }
             val ver = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } }
             Text("Archiver $ver  -  What's new", Modifier.clickable { news = true }, MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onAbout) { Text("About and credits") }
             if (news) AlertDialog(
                 onDismissRequest = { news = false },
                 title = { Text("What's new") },
