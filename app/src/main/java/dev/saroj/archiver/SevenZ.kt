@@ -65,6 +65,9 @@ object SevenZ {
     }
 }
 
+/** 7zz exits 0 when a name list matches nothing; that must not look like success. */
+private fun List<String>.noMatchCheck() { if (any { it.startsWith("No files to process") }) throw IOException("Entry not found in the archive") }
+
 private fun pwArg(pw: String?) = if (pw.isNullOrEmpty()) emptyList() else listOf("-p$pw")
 
 fun File.isFirstVolume() = extension == "001"
@@ -117,7 +120,7 @@ fun extractArchive(archive: File, to: File, password: String?, paths: Collection
         val base = listOf("x", "-y", "-aou", "-bsp1", "-spd", "-o${to.path}") + pwArg(password)
         val src = listOf("--", archive.rarFirstVolume().path)
         if (paths == null) SevenZ.run(base + src, strict = true)
-        else SevenZ.withList(paths) { SevenZ.run(base + listOf("--", archive.rarFirstVolume().path, "@${it.path}"), strict = true) }
+        else SevenZ.withList(paths) { SevenZ.run(base + listOf("-i@${it.path}", "--", archive.rarFirstVolume().path), strict = true).noMatchCheck() }
     } catch (e: Throwable) {
         if (created) to.rmTree()
         throw e
@@ -193,5 +196,5 @@ fun addToArchive(archive: File, password: String?, files: List<File>, prefix: St
 
 fun deleteFromArchive(archive: File, password: String?, paths: Collection<String>) {
     require(!archive.isFirstVolume()) { "Split archives can't be modified" }
-    SevenZ.withList(paths) { SevenZ.run(listOf("d", "-bsp1", "-spd") + pwArg(password) + listOf("--", archive.path, "@${it.path}"), strict = true) }
+    SevenZ.withList(paths) { SevenZ.run(listOf("d", "-bsp1", "-spd") + pwArg(password) + listOf("-i@${it.path}", "--", archive.path), strict = true).noMatchCheck() }
 }
