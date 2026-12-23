@@ -1,3 +1,6 @@
+## 0.3.1 - 2026-12-23
+- Test release for Settings > Check for updates. No other change.
+
 ## 0.3.0 - 2026-12-23
 - New: Settings > Check for updates. Reads this app's GitHub releases, shows the release notes, downloads the APK, checks its SHA-256 and package, then installs it. Only runs when you tap it.
 - The app now has the INTERNET permission, used only for that button.
