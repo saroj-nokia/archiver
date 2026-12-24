@@ -1,3 +1,6 @@
+## 0.5.3 - 2026-12-24
+- Create archive dialog redesigned: labelled sections (Format, Compression, Split into parts, Password), formats wrap instead of scrolling sideways, a live file-extension suffix on the name, show/hide password, and the method, dictionary and solid options tucked under "More options" with a one-line summary.
+
 ## 0.5.2 - 2026-12-24
 - The update dialog now says up front whether an incremental patch will be used ("Patch download: 349 KB") or that there is no patch for your version. Before, it showed only the full size.
 
