@@ -38,33 +38,32 @@ import java.security.MessageDigest
 object Updater {
     class Release(val name: String, val notes: String, val code: Long, val url: String, val sha256: String, val size: Long)
 
-    private const val LATEST = "https://api.github.com/repos/saroj-nokia/archiver/releases/latest"
+    // update.json is attached to every release by CI. Release downloads have no API rate limit (api.github.com allows only 60 anonymous requests an hour per IP).
+    private const val INFO = "https://github.com/saroj-nokia/archiver/releases/latest/download/update.json"
     private const val DOWNLOADS = "https://github.com/saroj-nokia/archiver/releases/download/"
-    private val ASSET = Regex("""archiver-.+-(\d+)\.apk""") // archiver-<versionName>-<versionCode>.apk
+    private val HEX64 = Regex("[0-9a-f]{64}")
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000; readTimeout = 30_000
         setRequestProperty("User-Agent", "Archiver-updater")
     }
 
-    /** Newest release with an APK, or null when there is none yet. */
+    /** Newest release, or null when none is published yet. */
     fun latest(): Release? {
-        val c = open(LATEST).apply { setRequestProperty("Accept", "application/vnd.github+json") }
+        val c = open(INFO)
         try {
-            if (c.responseCode == 404) return null
-            if (c.responseCode != 200) throw IOException("GitHub answered ${c.responseCode}")
-            val j = JSONObject(c.inputStream.bufferedReader().readText())
-            val assets = j.getJSONArray("assets")
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                val m = ASSET.matchEntire(a.getString("name")) ?: continue
-                val url = a.getString("browser_download_url")
-                require(url.startsWith(DOWNLOADS)) { "Unexpected download address" } // trust boundary: only this repo's releases
-                val digest = a.optString("digest")
-                require(digest.startsWith("sha256:")) { "The release has no checksum" }
-                return Release(j.getString("tag_name"), j.optString("body"), m.groupValues[1].toLong(), url, digest.removePrefix("sha256:"), a.getLong("size"))
+            when (c.responseCode) {
+                200 -> {}
+                404 -> return null
+                403, 429 -> throw IOException("GitHub is limiting requests right now. Try again in a while.")
+                else -> throw IOException("GitHub answered ${c.responseCode}")
             }
-            return null
+            val j = JSONObject(c.inputStream.bufferedReader().readText())
+            val url = j.getString("url")
+            require(url.startsWith(DOWNLOADS)) { "Unexpected download address" } // trust boundary: only this repo's releases
+            val sha = j.getString("sha256")
+            require(HEX64.matches(sha)) { "The release has no valid checksum" }
+            return Release(j.getString("name"), j.optString("notes"), j.getLong("code"), url, sha, j.getLong("size"))
         } finally { c.disconnect() }
     }
 

@@ -1,3 +1,6 @@
+## 0.4.4 - 2026-12-24
+- Fix: Check for updates could fail with "GitHub answered 403" (GitHub limits anonymous API requests per IP address). Updates are now read from a small file attached to each release, which has no such limit. The message for a real limit is clearer.
+
 ## 0.4.3 - 2026-12-23
 - Fix: creating a 7z, ZIP or TAR archive showed an error with a path like .tmp-123 and the new archive did not appear in the list. The archive was written, but cleaning up a temporary folder that was never needed reported a failure. (Introduced in the version with TAR.GZ/BZ2/XZ support.)
 

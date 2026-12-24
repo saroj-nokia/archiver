@@ -181,4 +181,16 @@ jobs:
           if grep -qi "Android Debug" certs.txt; then echo "::error title=release::the APK is signed with the debug key; add the signing secrets (see README)"; exit 1; fi
           cp "$apk" "archiver-$name-$code.apk"
           awk -v v="## $name " 'index($0,v)==1{p=1;next} /^## /{p=0} p' app/src/main/assets/CHANGELOG.md > notes.md
-          gh release create "v$name" "archiver-$name-$code.apk" --target "$GITHUB_SHA" --title "Archiver $name" --notes-file notes.md
+          # update.json is what the app reads (github.com release downloads are not subject to the API rate limit)
+          python3 - "$name" "$code" <<'PY'
+          import hashlib, json, os, sys
+          name, code = sys.argv[1], int(sys.argv[2])
+          f = f"archiver-{name}-{code}.apk"
+          json.dump({
+              "name": "v" + name, "code": code, "size": os.path.getsize(f),
+              "sha256": hashlib.sha256(open(f, "rb").read()).hexdigest(),
+              "url": f"https://github.com/saroj-nokia/archiver/releases/download/v{name}/{f}",
+              "notes": open("notes.md").read().strip(),
+          }, open("update.json", "w"), indent=1)
+          PY
+          gh release create "v$name" "archiver-$name-$code.apk" update.json --target "$GITHUB_SHA" --title "Archiver $name" --notes-file notes.md
