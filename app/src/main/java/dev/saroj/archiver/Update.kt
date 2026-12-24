@@ -149,7 +149,13 @@ fun UpdateRow() {
             title = { Text("Update ${r.name}") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("${r.size shr 20} MB download", style = MaterialTheme.typography.labelMedium)
+                    val p = r.patch
+                    val size = when {
+                        !Prefs.deltaUpdates -> "${r.size shr 20} MB download"
+                        p != null -> "Patch download: ${p.size / 1024} KB (the full update is ${r.size shr 20} MB)"
+                        else -> "${r.size shr 20} MB download (no patch for your version)"
+                    }
+                    Text(size, style = MaterialTheme.typography.labelMedium)
                     if (status.isNotEmpty()) Text(status, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
                     Text(r.notes.replace(Regex("(?m)^- "), "\u2022 "), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
                 }

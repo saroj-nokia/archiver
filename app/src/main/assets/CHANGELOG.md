@@ -1,3 +1,6 @@
+## 0.5.2 - 2026-12-24
+- The update dialog now says up front whether an incremental patch will be used ("Patch download: 349 KB") or that there is no patch for your version. Before, it showed only the full size.
+
 ## 0.5.1 - 2026-12-24
 - Storage: the downloaded update file (about 13 MB), file previews and staging folders in the app's cache are now deleted the next time the app starts, instead of staying until the next update check.
 
