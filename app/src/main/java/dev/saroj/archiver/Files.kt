@@ -19,10 +19,12 @@ private val ARCHIVES = setOf(
 
 fun File.isArchive() = isFile && extension.lowercase() in ARCHIVES
 
+private val PART_SUFFIX = Regex("(?i)\\.part0*\\d+$")
+
 /** Folder name to extract into: "a.7z" -> "a", "a.tar.gz" -> "a", "a.7z.001" -> "a". */
 fun File.stem(): String {
     val n = if (isFirstVolume()) name.substringBeforeLast('.') else name
-    return n.substringBeforeLast('.').removeSuffix(".tar").replace(Regex("(?i)\\.part0*\\d+$"), "")
+    return n.substringBeforeLast('.').removeSuffix(".tar").replace(PART_SUFFIX, "")
 }
 
 enum class Kind { Archive, Apk, Bundle, Image, Video, Audio, Text, Pdf, Other }
@@ -49,7 +51,10 @@ fun File.kind(): Kind = when (extension.lowercase()) {
 }
 
 /** Everything the list needs about one file, read once off the main thread instead of on every redraw. */
-class FI(val f: File, val isDir: Boolean, val size: Long, val time: Long, val kind: Kind)
+class FI(val f: File, val isDir: Boolean, val size: Long, val time: Long, val kind: Kind) {
+    val name: String = f.name
+    val ext: String = name.substringAfterLast('.', "")
+}
 
 fun File.sortedChildren(sort: SortBy, desc: Boolean, hidden: Boolean, query: String): List<FI> {
     val all = listFiles() ?: return emptyList()
@@ -60,15 +65,16 @@ fun File.sortedChildren(sort: SortBy, desc: Boolean, hidden: Boolean, query: Str
         val d = f.isDirectory
         list += FI(f, d, if (d) 0L else f.length(), f.lastModified(), if (d) Kind.Other else f.kind())
     }
-    val byName = compareBy<FI, String>(String.CASE_INSENSITIVE_ORDER) { it.f.name }
+    val byName = Comparator<FI> { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
     val by: Comparator<FI> = when (sort) {
         SortBy.Name -> byName
         SortBy.Size -> compareBy<FI> { it.size }.then(byName)
         SortBy.Date -> compareBy<FI> { it.time }.then(byName)
-        SortBy.Type -> compareBy<FI, String>(String.CASE_INSENSITIVE_ORDER) { it.f.extension }.then(byName)
+        SortBy.Type -> Comparator<FI> { a, b -> a.ext.compareTo(b.ext, ignoreCase = true) }.then(byName)
     }
-    list.sortWith(if (desc) by.reversed() else by)
-    return list.sortedBy { !it.isDir } // stable, so folders stay first
+    val foldersFirst = Comparator<FI> { a, b -> if (a.isDir == b.isDir) 0 else if (a.isDir) -1 else 1 }
+    list.sortWith(foldersFirst.then(if (desc) by.reversed() else by))
+    return list
 }
 
 /** A path in [dir] that does not exist yet: "name", then "name (1).ext", "name (2).ext"... Nothing is ever overwritten. */

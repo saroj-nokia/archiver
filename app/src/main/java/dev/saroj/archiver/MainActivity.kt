@@ -795,7 +795,11 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
         }
     } else {
         val ctx = LocalContext.current
-        val date = dateFmt.format(Date(fi.time))
+        // built once per row, not on every redraw (selecting a file redraws all visible rows)
+        val sub = remember(fi) {
+            val date = dateFmt.format(Date(fi.time))
+            if (fi.isDir) date else "${Formatter.formatShortFileSize(ctx, fi.size)} \u00b7 $date"
+        }
         ListItem(
             modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onPick),
             colors = ListItemDefaults.colors(containerColor = bg),
@@ -810,7 +814,7 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
             },
             headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
-                Text(if (fi.isDir) date else "${Formatter.formatShortFileSize(ctx, fi.size)} · $date")
+                Text(sub)
             },
         )
     }

@@ -1,3 +1,6 @@
+## 0.4.5 - 2026-12-24
+- Faster, lighter folder browsing: sorting a folder builds fewer temporary strings and sorts in one pass, and each row's size and date text is built once instead of on every redraw (for example when you select a file). Behaviour is unchanged.
+
 ## 0.4.4 - 2026-12-24
 - Fix: Check for updates could fail with "GitHub answered 403" (GitHub limits anonymous API requests per IP address). Updates are now read from a small file attached to each release, which has no such limit. The message for a real limit is clearer.
 
