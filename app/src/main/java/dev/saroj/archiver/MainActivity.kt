@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
         Prefs.init(applicationContext)
         SevenZ.init(applicationContext)
         Payload.init(applicationContext)
+        // Leftovers from the last run (a downloaded update, previews, staging) are never needed again; clear them once, off the main thread.
+        Thread { listOf("update", "preview", "stage").forEach { File(cacheDir, it).rmTree() } }.start()
         if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             val ctx = LocalContext.current
