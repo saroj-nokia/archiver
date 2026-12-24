@@ -1,3 +1,7 @@
+## 0.5.0 - 2026-12-24
+- New (experimental, off by default): incremental updates. Turn on Settings > Incremental updates. When a release has a patch for your installed version, Check for updates downloads that small patch (often well under 1 MB) and rebuilds the new APK from the installed app. The result must match the release's checksum; if anything fails, the full APK is downloaded instead.
+- Patches are published from the next release onward, so the first benefit comes with the update after this one.
+
 ## 0.4.5 - 2026-12-24
 - Faster, lighter folder browsing: sorting a folder builds fewer temporary strings and sorts in one pass, and each row's size and date text is built once instead of on every redraw (for example when you select a file). Behaviour is unchanged.
 

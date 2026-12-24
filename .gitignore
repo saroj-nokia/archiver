@@ -12,3 +12,5 @@ payload-src/
 xz-src/
 xz-build/
 xz-install/
+
+app/src/test/resources/

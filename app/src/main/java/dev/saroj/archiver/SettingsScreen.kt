@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -117,6 +118,10 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
 
             Section("App")
             UpdateRow()
+            SettingRow(
+                "Incremental updates (experimental)", "Download a small patch instead of the full APK when one exists. Falls back to the full download if anything goes wrong.",
+                Icons.Default.Science, Modifier.clickable { Prefs.putDelta(!Prefs.deltaUpdates) },
+            ) { Switch(Prefs.deltaUpdates, null) }
             SettingRow("What's new", "Changes in each version", Icons.Default.NewReleases, Modifier.clickable { news = true })
             SettingRow("About and credits", "Licence, source code and the projects Archiver is built on", Icons.Default.Info, Modifier.clickable(onClick = onAbout))
         }

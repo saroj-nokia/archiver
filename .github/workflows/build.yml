@@ -101,6 +101,13 @@ jobs:
             { echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks"; echo "KEYSTORE_PASSWORD=$KSP"; echo "KEY_ALIAS=$KA"; echo "KEY_PASSWORD=$KP"; } >> "$GITHUB_ENV"
           fi
 
+      - name: Unit tests (update patch applier against patches made by scripts/make-patch.py)
+        shell: bash
+        run: |
+          (pip install --quiet bsdiff4==1.4.4 || pip install --quiet --break-system-packages bsdiff4==1.4.4)
+          python3 scripts/make-patch.py --fixtures app/src/test/resources
+          gradle --no-daemon :app:testDebugUnitTest 2>&1 | tee test.log
+
       - name: Build debug and release APKs
         shell: bash
         run: gradle --no-daemon :app:assembleDebug :app:assembleRelease 2>&1 | tee build.log
@@ -109,6 +116,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          echo "::error title=test::$(grep -E 'FAILED|AssertionError|Exception|^e: ' test.log 2>/dev/null | head -8 | tr '\n' '|')"
           echo "::error title=kotlin::$(grep -E '^e: ' build.log | head -12 | sed 's#.*/src/main/java/##' | tr '\n' '|')"
           echo "::error title=gradle::$(grep -A6 'What went wrong' build.log | head -10 | tr '\n' '|')"
 
@@ -180,10 +188,24 @@ jobs:
           "$apksigner" verify --print-certs "$apk" | tee certs.txt
           if grep -qi "Android Debug" certs.txt; then echo "::error title=release::the APK is signed with the debug key; add the signing secrets (see README)"; exit 1; fi
           cp "$apk" "archiver-$name-$code.apk"
+          # Patches from up to 3 older releases to this one (the app picks the one for its installed version).
+          (pip install --quiet bsdiff4==1.4.4 || pip install --quiet --break-system-packages bsdiff4==1.4.4)
+          n=0
+          for tag in $(gh release list --limit 8 --json tagName -q '.[].tagName'); do
+            [ "$n" -lt 3 ] || break
+            [ "$tag" != "v$name" ] || continue
+            rm -rf old; mkdir old
+            gh release download "$tag" --pattern 'archiver-*.apk' --dir old 2>/dev/null || continue
+            oldapk=$(ls old/archiver-*.apk 2>/dev/null | head -1); [ -n "$oldapk" ] || continue
+            oldcode=${oldapk##*-}; oldcode=${oldcode%.apk}
+            [ "$oldcode" -lt "$code" ] || continue
+            if python3 scripts/make-patch.py "$oldapk" "archiver-$name-$code.apk" "archiver-$name-$code-from-$oldcode.patch"; then n=$((n+1)); fi
+          done
+          ls -l archiver-*.patch 2>/dev/null || echo "no patches"
           awk -v v="## $name " 'index($0,v)==1{p=1;next} /^## /{p=0} p' app/src/main/assets/CHANGELOG.md > notes.md
           # update.json is what the app reads (github.com release downloads are not subject to the API rate limit)
           python3 - "$name" "$code" <<'PY'
-          import hashlib, json, os, sys
+          import glob, hashlib, json, os, sys
           name, code = sys.argv[1], int(sys.argv[2])
           f = f"archiver-{name}-{code}.apk"
           json.dump({
@@ -191,6 +213,12 @@ jobs:
               "sha256": hashlib.sha256(open(f, "rb").read()).hexdigest(),
               "url": f"https://github.com/saroj-nokia/archiver/releases/download/v{name}/{f}",
               "notes": open("notes.md").read().strip(),
+              "patches": [
+                  {"from": int(p.rsplit("-from-", 1)[1][:-6]), "size": os.path.getsize(p),
+                   "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest(),
+                   "url": f"https://github.com/saroj-nokia/archiver/releases/download/v{name}/{p}"}
+                  for p in sorted(glob.glob(f"archiver-{name}-{code}-from-*.patch"))
+              ],
           }, open("update.json", "w"), indent=1)
           PY
-          gh release create "v$name" "archiver-$name-$code.apk" update.json --target "$GITHUB_SHA" --title "Archiver $name" --notes-file notes.md
+          gh release create "v$name" "archiver-$name-$code.apk" update.json $(ls archiver-*.patch 2>/dev/null) --target "$GITHUB_SHA" --title "Archiver $name" --notes-file notes.md

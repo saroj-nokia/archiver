@@ -15,8 +15,8 @@ android {
         minSdk = 31 // Android 12
         targetSdk = 36 // shortcut: raise to 37 once CI's SDK has it; Android 17 runs 36 fine
         // Bump both on every change to app code and add a line to app/src/main/assets/CHANGELOG.md (shown in Settings > What's new).
-        versionCode = 11
-        versionName = "0.4.5"
+        versionCode = 12
+        versionName = "0.5.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
@@ -62,4 +62,5 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-video:3.3.0")
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")
+    testImplementation("junit:junit:4.13.2")
 }

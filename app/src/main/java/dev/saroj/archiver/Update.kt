@@ -36,7 +36,8 @@ import java.security.MessageDigest
 
 /** Update check against this app's GitHub releases. Runs only when the user asks; nothing is sent but the request itself. */
 object Updater {
-    class Release(val name: String, val notes: String, val code: Long, val url: String, val sha256: String, val size: Long)
+    class Patch(val url: String, val sha256: String, val size: Long)
+    class Release(val name: String, val notes: String, val code: Long, val url: String, val sha256: String, val size: Long, val patch: Patch?)
 
     // update.json is attached to every release by CI. Release downloads have no API rate limit (api.github.com allows only 60 anonymous requests an hour per IP).
     private const val INFO = "https://github.com/saroj-nokia/archiver/releases/latest/download/update.json"
@@ -49,7 +50,7 @@ object Updater {
     }
 
     /** Newest release, or null when none is published yet. */
-    fun latest(): Release? {
+    fun latest(installed: Long): Release? {
         val c = open(INFO)
         try {
             when (c.responseCode) {
@@ -63,16 +64,21 @@ object Updater {
             require(url.startsWith(DOWNLOADS)) { "Unexpected download address" } // trust boundary: only this repo's releases
             val sha = j.getString("sha256")
             require(HEX64.matches(sha)) { "The release has no valid checksum" }
-            return Release(j.getString("name"), j.optString("notes"), j.getLong("code"), url, sha, j.getLong("size"))
+            val patch = j.optJSONArray("patches")?.let { arr ->
+                (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.getLong("from") == installed }?.let {
+                    val pu = it.getString("url"); val ps = it.getString("sha256")
+                    require(pu.startsWith(DOWNLOADS) && HEX64.matches(ps)) { "Unexpected patch entry" }
+                    Patch(pu, ps, it.getLong("size"))
+                }
+            }
+            return Release(j.getString("name"), j.optString("notes"), j.getLong("code"), url, sha, j.getLong("size"), patch)
         } finally { c.disconnect() }
     }
 
-    /** Downloads and verifies the APK; a file that fails any check is deleted. */
-    fun download(ctx: Context, r: Release, onPct: (Int) -> Unit): File {
-        val dir = File(ctx.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
-        val out = File(dir, "archiver-${r.code}.apk")
+    /** Downloads [url] to [out] and checks its SHA-256; a file that fails is deleted. */
+    fun fetch(url: String, out: File, sha256: String, size: Long, onPct: (Int) -> Unit) {
         val md = MessageDigest.getInstance("SHA-256")
-        val c = open(r.url)
+        val c = open(url)
         try {
             if (c.responseCode != 200) throw IOException("Download failed (${c.responseCode})")
             c.inputStream.use { i ->
@@ -82,17 +88,28 @@ object Updater {
                     while (true) {
                         val n = i.read(buf); if (n < 0) break
                         o.write(buf, 0, n); md.update(buf, 0, n); got += n
-                        onPct((got * 100 / r.size).toInt().coerceIn(0, 100))
+                        onPct((got * 100 / size).toInt().coerceIn(0, 100))
                     }
                 }
             }
-            check(md.digest().joinToString("") { "%02x".format(it) } == r.sha256) { "Checksum mismatch. The download was discarded." }
-            val info = ctx.packageManager.getPackageArchiveInfo(out.path, 0)
-            check(info?.packageName == ctx.packageName && info.longVersionCode == r.code) { "The downloaded file is not this app's update." }
-            return out
+            check(md.digest().joinToString("") { "%02x".format(it) } == sha256) { "Checksum mismatch. The download was discarded." }
         } catch (e: Throwable) {
             out.delete(); throw e
         } finally { c.disconnect() }
+    }
+
+    fun checkApk(ctx: Context, f: File, code: Long) {
+        val info = ctx.packageManager.getPackageArchiveInfo(f.path, 0)
+        check(info?.packageName == ctx.packageName && info.longVersionCode == code) { "The downloaded file is not this app's update." }
+    }
+
+    /** Downloads and verifies the full APK. */
+    fun download(ctx: Context, r: Release, onPct: (Int) -> Unit): File {
+        val dir = File(ctx.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
+        val out = File(dir, "archiver-${r.code}.apk")
+        fetch(r.url, out, r.sha256, r.size, onPct)
+        try { checkApk(ctx, out, r.code) } catch (e: Throwable) { out.delete(); throw e }
+        return out
     }
 }
 
@@ -105,6 +122,7 @@ fun UpdateRow() {
     var found by remember { mutableStateOf<Updater.Release?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     var pct by remember { mutableIntStateOf(-1) }
+    var status by remember { mutableStateOf("") }
 
     fun fail(e: Throwable) { msg = e.message ?: "Update failed" }
     val ver = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } }
@@ -114,7 +132,7 @@ fun UpdateRow() {
             Modifier.clickable(enabled = !busy) {
                 scope.launch {
                     busy = true
-                    runCatching { withContext(Dispatchers.IO) { Updater.latest() } }
+                    runCatching { withContext(Dispatchers.IO) { Updater.latest(ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode) } }
                         .onSuccess { r ->
                             val mine = ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
                             if (r != null && r.code > mine) found = r else msg = "You have the latest version."
@@ -132,6 +150,7 @@ fun UpdateRow() {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("${r.size shr 20} MB download", style = MaterialTheme.typography.labelMedium)
+                    if (status.isNotEmpty()) Text(status, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium)
                     Text(r.notes.replace(Regex("(?m)^- "), "\u2022 "), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
                 }
             },
@@ -140,9 +159,17 @@ fun UpdateRow() {
                     scope.launch {
                         pct = 0
                         runCatching {
-                            withContext(Dispatchers.IO) { installPackage(ctx, Updater.download(ctx, r) { pct = it }) }
+                            withContext(Dispatchers.IO) {
+                                val p = r.patch
+                                var apk: File? = null
+                                if (Prefs.deltaUpdates && p != null) {
+                                    status = "Downloading a patch (${p.size / 1024} KB)..."
+                                    apk = runCatching { Delta.rebuild(ctx, r, p) { pct = it } }.getOrElse { status = "Patch not used (${it.message}). Downloading the full update..."; null }
+                                }
+                                installPackage(ctx, apk ?: Updater.download(ctx, r) { pct = it })
+                            }
                         }.onFailure(::fail)
-                        pct = -1; found = null
+                        pct = -1; status = ""; found = null
                     }
                 }, enabled = pct < 0) { Text(if (pct < 0) "Download and install" else "Downloading $pct%") }
             },

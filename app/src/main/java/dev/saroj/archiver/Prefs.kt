@@ -20,6 +20,7 @@ object Prefs {
     var desc by mutableStateOf(false); private set
     var grid by mutableStateOf(false); private set
     var hidden by mutableStateOf(false); private set
+    var deltaUpdates by mutableStateOf(false); private set // experimental, off by default
 
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
@@ -32,11 +33,13 @@ object Prefs {
         desc = sp.getBoolean("desc", false)
         grid = sp.getBoolean("grid", false)
         hidden = sp.getBoolean("hidden", false)
+        deltaUpdates = sp.getBoolean("delta", false)
     }
 
     fun putTheme(v: Int) { theme = v; sp.edit().putInt("theme", v).apply() }
     fun putDynamic(v: Boolean) { dynamic = v; sp.edit().putBoolean("dynamic", v).apply() }
     fun putThreads(v: Int) { threads = v; sp.edit().putInt("threads", v).apply() }
+    fun putDelta(v: Boolean) { deltaUpdates = v; sp.edit().putBoolean("delta", v).apply() }
     fun putLevel(v: Int) { level = v; sp.edit().putInt("level", v).apply() }
 
     fun putFavorites(v: List<String>) {
