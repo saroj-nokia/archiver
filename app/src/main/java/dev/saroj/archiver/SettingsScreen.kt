@@ -2,6 +2,7 @@ package dev.saroj.archiver
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,7 +72,7 @@ private fun Choice(title: String, summary: String?, icon: ImageVector, options: 
                 SegmentedButton(
                     selected = value == v, onClick = { onPick(v) },
                     shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                    icon = {}, label = { Text(t, maxLines = 1) },
+                    icon = {}, contentPadding = PaddingValues(horizontal = 4.dp), label = { Text(t, maxLines = 1) },
                 )
             }
         }

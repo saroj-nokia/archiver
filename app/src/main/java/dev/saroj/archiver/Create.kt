@@ -1,6 +1,7 @@
 package dev.saroj.archiver
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -110,7 +111,7 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                     val levels = listOf(0 to "Store", 1 to "Fast", 5 to "Normal", 9 to "Max")
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         levels.forEachIndexed { i, (l, t) ->
-                            SegmentedButton(level == l, { level = l }, SegmentedButtonDefaults.itemShape(i, levels.size), icon = {}, label = { Text(t, maxLines = 1) })
+                            SegmentedButton(level == l, { level = l }, SegmentedButtonDefaults.itemShape(i, levels.size), icon = {}, contentPadding = PaddingValues(horizontal = 4.dp), label = { Text(t, maxLines = 1) })
                         }
                     }
                 }

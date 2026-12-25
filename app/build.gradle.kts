@@ -15,8 +15,8 @@ android {
         minSdk = 31 // Android 12
         targetSdk = 36 // shortcut: raise to 37 once CI's SDK has it; Android 17 runs 36 fine
         // Bump both on every change to app code and add a line to app/src/main/assets/CHANGELOG.md (shown in Settings > What's new).
-        versionCode = 15
-        versionName = "0.5.3"
+        versionCode = 16
+        versionName = "0.5.4"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 

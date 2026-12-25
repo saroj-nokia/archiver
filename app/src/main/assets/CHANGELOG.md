@@ -1,3 +1,6 @@
+## 0.5.4 - 2026-12-25
+- Fixed the "Normal" compression button showing as "Norma": the label was clipped by the button padding. Same fix for the Settings choice rows.
+
 ## 0.5.3 - 2026-12-24
 - Create archive dialog redesigned: labelled sections (Format, Compression, Split into parts, Password), formats wrap instead of scrolling sideways, a live file-extension suffix on the name, show/hide password, and the method, dictionary and solid options tucked under "More options" with a one-line summary.
 
