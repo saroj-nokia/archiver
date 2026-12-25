@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
@@ -106,7 +107,7 @@ fun File.rmTree() {
     })
 }
 
-/** Copies a file or folder to [dst]. shortcut: symlinks are skipped, not copied; revisit if users need them. */
+/** Copies a file or folder to [dst]. Symlinks are copied as links; where the target volume cannot hold them this throws, so a move never deletes a source that was not fully copied. */
 fun File.copyTree(dst: File) {
     val src = toPath()
     val out = dst.toPath()
@@ -116,9 +117,7 @@ fun File.copyTree(dst: File) {
         }
 
         override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-            if (!attrs.isSymbolicLink) {
-                Files.copy(file, out.resolve(src.relativize(file).toString()), StandardCopyOption.COPY_ATTRIBUTES)
-            }
+            Files.copy(file, out.resolve(src.relativize(file).toString()), StandardCopyOption.COPY_ATTRIBUTES, LinkOption.NOFOLLOW_LINKS)
             return FileVisitResult.CONTINUE
         }
     })

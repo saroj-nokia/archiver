@@ -67,7 +67,7 @@ object Delta {
                     BufferedOutputStream(FileOutputStream(out), CHUNK).use { o ->
                         while (newPos < newSize) {
                             val x = ctrl.readLong(); val y = ctrl.readLong(); val z = ctrl.readLong()
-                            require(x >= 0 && y >= 0 && x <= newSize - newPos && y <= newSize - newPos - x) { "Corrupt patch" }
+                            require(x + y > 0 && x >= 0 && y >= 0 && x <= newSize - newPos && y <= newSize - newPos - x) { "Corrupt patch" }
                             require(z > -2 * MAX_NEW && z < 2 * MAX_NEW) { "Corrupt patch" }
                             var left = x
                             while (left > 0) { // new = diff + old

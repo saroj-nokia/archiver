@@ -331,7 +331,12 @@ fun PrivScreen(dest: File, clip: List<File>?, onClose: () -> Unit) {
                 if (!blocked) TextButton({
                     askDelete = false
                     val names = sel
-                    work { names.forEach { ok("rm -rf ${q(join(p, it))}") }; "Deleted" }
+                    work {
+                        // the check above is on the text of the path; resolve links in the folder part so a link cannot lead past it
+                        val real = ok("realpath ${q(p)} || readlink -f ${q(p)}").trim()
+                        check(names.none { protectedPath(join(real, it)) }) { "That path is protected." }
+                        names.forEach { ok("rm -rf ${q(join(real, it))}") }; "Deleted"
+                    }
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton({ askDelete = false }) { Text("Cancel") } },

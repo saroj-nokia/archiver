@@ -1,3 +1,8 @@
+## 0.5.5 - 2026-12-25
+- Moving a folder to another storage no longer drops symbolic links: they are copied as links, and if the destination cannot hold them the move stops and the original stays.
+- Root/Shizuku browser: deleting resolves symbolic links first, so the "protected path" check cannot be slipped past through a link.
+- Incremental updates and downloads: a malformed patch or a wrong file size in the release info is now rejected instead of hanging or crashing.
+
 ## 0.5.4 - 2026-12-25
 - Fixed the "Normal" compression button showing as "Norma": the label was clipped by the button padding. Same fix for the Settings choice rows.
 

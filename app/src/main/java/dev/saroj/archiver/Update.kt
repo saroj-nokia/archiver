@@ -77,21 +77,24 @@ object Updater {
 
     /** Downloads [url] to [out] and checks its SHA-256; a file that fails is deleted. */
     fun fetch(url: String, out: File, sha256: String, size: Long, onPct: (Int) -> Unit) {
+        require(size > 0) { "The release lists no file size" }
         val md = MessageDigest.getInstance("SHA-256")
+        var got = 0L
         val c = open(url)
         try {
             if (c.responseCode != 200) throw IOException("Download failed (${c.responseCode})")
             c.inputStream.use { i ->
                 out.outputStream().use { o ->
                     val buf = ByteArray(64 shl 10)
-                    var got = 0L
                     while (true) {
                         val n = i.read(buf); if (n < 0) break
                         o.write(buf, 0, n); md.update(buf, 0, n); got += n
+                        if (got > size) throw IOException("The download is larger than announced")
                         onPct((got * 100 / size).toInt().coerceIn(0, 100))
                     }
                 }
             }
+            check(got == size) { "The download is incomplete." }
             check(md.digest().joinToString("") { "%02x".format(it) } == sha256) { "Checksum mismatch. The download was discarded." }
         } catch (e: Throwable) {
             out.delete(); throw e

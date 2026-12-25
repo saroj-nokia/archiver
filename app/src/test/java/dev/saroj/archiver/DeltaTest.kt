@@ -58,4 +58,18 @@ class DeltaTest {
         val bad = p.clone().also { it[at] = (it[at] + 1).toByte() }
         try { run(o, bad, sha(n)); fail("should have refused") } catch (e: Exception) { /* any failure is fine, the output must never be used */ }
     }
+
+    @Test fun refusesAControlRecordThatMovesNowhere() {
+        // header is valid, but the only control record is (0, 0, 0): a patch full of these would spin forever
+        fun z(b: ByteArray) = java.io.ByteArrayOutputStream().also { o -> java.util.zip.DeflaterOutputStream(o).use { it.write(b) } }.toByteArray()
+        val old = ByteArray(10) { it.toByte() }
+        val newSha = ByteArray(32) { 7 }
+        val ctrl = z(ByteArray(24)); val empty = z(ByteArray(0))
+        val bb = java.nio.ByteBuffer.allocate(106 + ctrl.size + 2 * empty.size)
+        bb.put("ARCHPATCH1".toByteArray()).put(MessageDigest.getInstance("SHA-256").digest(old)).put(newSha)
+        bb.putLong(10).putLong(ctrl.size.toLong()).putLong(empty.size.toLong()).putLong(empty.size.toLong())
+        bb.put(ctrl).put(empty).put(empty)
+        val hexNew = newSha.joinToString("") { "%02x".format(it) }
+        try { run(old, bb.array(), hexNew); fail("should have refused") } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("Corrupt")) }
+    }
 }
