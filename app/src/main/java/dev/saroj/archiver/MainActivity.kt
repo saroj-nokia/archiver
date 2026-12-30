@@ -572,10 +572,10 @@ private fun Browser() {
 
     when (val d = dlg) {
         null -> {}
-        is Dlg.Payload -> PayloadDialog(d.f, { dlg = null }) { parts, sizes ->
+        is Dlg.Payload -> PayloadDialog(d.f, { dlg = null }) { parts, sizes, old ->
             dlg = null
             val out = uniqueDest(d.f.parentFile ?: root, (if (d.f.extension == "bin") "payload" else d.f.stem()) + " images")
-            work { Payload.extract(d.f, out, parts, sizes); "Extracted ${parts.size} partition(s) to ${out.name}" }
+            work { Payload.extract(d.f, out, parts, sizes, old); "Extracted ${parts.size} partition(s) to ${out.name}" }
         }
         is Dlg.Notice -> AlertDialog(
             onDismissRequest = { dlg = null },
