@@ -1,3 +1,6 @@
+## 0.5.6 - 2026-12-30
+- Switching between Light and Dark no longer flashes grey at the top: the top bar now changes colour at once, like the rest of the screen.
+
 ## 0.5.5 - 2026-12-25
 - Moving a folder to another storage no longer drops symbolic links: they are copied as links, and if the destination cannot hold them the move stops and the original stays.
 - Root/Shizuku browser: deleting resolves symbolic links first, so the "protected path" check cannot be slipped past through a link.
