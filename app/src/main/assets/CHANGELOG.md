@@ -1,3 +1,6 @@
+## 0.9.3 - 2026-12-31
+- Under the hood: Compose 1.13 (faster borders, lighter state handling) and Android 37.1 build target. No visible changes.
+
 ## 0.9.2 - 2026-12-31
 - Build cleanup only: removed a redundant null check flagged by the compiler. No visible change.
 
