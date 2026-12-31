@@ -1,3 +1,6 @@
+## 0.8.2 - 2026-12-31
+- Glass dialogs that appear outside the file list (such as "Installed Archiver") no longer show black text on the dark background; the text now follows the theme. Dialogs are also a little more solid.
+
 ## 0.8.1 - 2026-12-31
 - Glass: the actions sheet and dialogs are now see-through tinted glass over the blurred page (they were solid dark), and the text fields in Create archive have glass fills.
 - Create archive: formats, split sizes, methods and dictionary sizes sit in tidy equal-width rows instead of a ragged wrap.

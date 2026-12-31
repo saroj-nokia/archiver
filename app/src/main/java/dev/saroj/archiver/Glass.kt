@@ -99,7 +99,7 @@ fun Modifier.glass(shape: Shape): Modifier {
 @Composable fun gSep() = if (darkTheme) Color.White.copy(0.12f) else Color(0xFF0B1220).copy(0.10f)
 @Composable fun gTile() = if (darkTheme) Color.White.copy(0.16f) else Color(0xFF0B1220).copy(0.07f)
 /** Tinted, see-through panel for dialogs and sheets; the page behind is blurred while one is open. */
-@Composable fun gSheet() = if (darkTheme) Color(0xFF262C46).copy(0.7f) else Color.White.copy(0.7f)
+@Composable fun gSheet() = if (darkTheme) Color(0xFF262C46).copy(0.8f) else Color.White.copy(0.8f)
 @Composable fun gEdge() = Color.White.copy(if (darkTheme) 0.22f else 0.85f)
 
 @Composable
@@ -217,7 +217,8 @@ fun AlertDialog(
     }
     val shape = RoundedCornerShape(34.dp)
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
+        // A dialog is its own window, so text colour is not inherited: some dialogs sit outside any Surface and would show black text.
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Column(
             modifier.padding(horizontal = 14.dp, vertical = 24.dp).fillMaxWidth()
                 .background(gSheet(), shape).glass(shape).padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 18.dp),
         ) {
@@ -232,7 +233,7 @@ fun AlertDialog(
                 if (dismissButton != null) CompositionLocalProvider(LocalDialogBtn provides 1) { dismissButton() }
                 CompositionLocalProvider(LocalDialogBtn provides 2) { confirmButton() }
             }
-        }
+        } }
     }
 }
 
