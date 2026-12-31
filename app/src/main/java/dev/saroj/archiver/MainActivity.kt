@@ -75,6 +75,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.darkColorScheme
@@ -157,7 +158,12 @@ class MainActivity : ComponentActivity() {
                 else -> lightColorScheme()
             }
             MaterialTheme(colorScheme = scheme) {
-                Surface(Modifier.fillMaxSize()) { if (granted) Browser() else NeedAccess() }
+                val glass = Prefs.glassUi
+                Surface(
+                    Modifier.fillMaxSize().then(if (glass) Modifier.glassBackdrop() else Modifier),
+                    color = if (glass) Color.Transparent else MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) { if (granted) Browser() else NeedAccess() }
                 InstallResultDialog()
             }
         }
@@ -435,8 +441,35 @@ private fun Browser() {
             }
         },
     ) {
+    val fab: @Composable () -> Unit = {
+        val c = clip
+        if (c != null) {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    val target = dir
+                    clip = null
+                    work {
+                        c.first.forEach { f ->
+                            require(!target.canonicalPath.startsWith(f.canonicalPath + File.separator)) {
+                                "Can't put ${f.name} inside itself"
+                            }
+                            if (c.second && f.parentFile == target) return@forEach // moving into the same folder
+                            val d = uniqueDest(target, f.name)
+                            if (c.second) f.moveTo(d) else f.copyTree(d)
+                        }
+                        if (c.second) "Moved" else "Copied"
+                    }
+                },
+                icon = { Icon(Icons.Default.ContentPaste, null) },
+                text = { Text("Paste") },
+            )
+        } else {
+            FloatingActionButton({ dlg = Dlg.NewFolder }) { Icon(Icons.Default.CreateNewFolder, "New folder") }
+        }
+    }
     Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
+        containerColor = if (Prefs.glassUi) Color.Transparent else MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snack, Modifier.padding(bottom = if (Prefs.glassUi) 80.dp else 0.dp)) },
         topBar = {
             TopAppBar(
                 title = {
@@ -500,34 +533,10 @@ private fun Browser() {
                 },
             )
         },
-        floatingActionButton = {
-            val c = clip
-            if (c != null) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        val target = dir
-                        clip = null
-                        work {
-                            c.first.forEach { f ->
-                                require(!target.canonicalPath.startsWith(f.canonicalPath + File.separator)) {
-                                    "Can't put ${f.name} inside itself"
-                                }
-                                if (c.second && f.parentFile == target) return@forEach // moving into the same folder
-                                val d = uniqueDest(target, f.name)
-                                if (c.second) f.moveTo(d) else f.copyTree(d)
-                            }
-                            if (c.second) "Moved" else "Copied"
-                        }
-                    },
-                    icon = { Icon(Icons.Default.ContentPaste, null) },
-                    text = { Text("Paste") },
-                )
-            } else {
-                FloatingActionButton({ dlg = Dlg.NewFolder }) { Icon(Icons.Default.CreateNewFolder, "New folder") }
-            }
-        },
+        floatingActionButton = { if (!Prefs.glassUi) fab() },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
+        Box(Modifier.padding(pad).fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -554,18 +563,43 @@ private fun Browser() {
                     else -> openFile(f)
                 }
             }
+            val g = Prefs.glassUi
+            val shape = RoundedCornerShape(28.dp)
+            val panel = if (g) Modifier.weight(1f).padding(horizontal = 12.dp).glass(shape).clip(shape) else Modifier
+            val tail = if (g) 96.dp else 0.dp // room for the floating bar
+            Box(panel) {
             if (grid) {
-                LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + tail)) {
                     items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             } else {
-                LazyColumn {
+                LazyColumn(contentPadding = PaddingValues(bottom = tail)) {
                     items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, false, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             }
             if (files.isEmpty() && !busy) {
                 Text("Nothing here", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center)
             }
+            }
+        }
+        if (Prefs.glassUi) Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassTabBar(
+                listOf(Icons.Default.Folder to "Browse", Icons.Default.SdCard to "Places", Icons.Default.Search to "Search", Icons.Default.SettingsIcon to "Settings"),
+                if (query != null) 2 else 0,
+                { when (it) {
+                    0 -> { dir = vroot; query = null; sel = emptySet() }
+                    1 -> scope.launch { drawer.open() }
+                    2 -> query = ""
+                    else -> viewer = View.Config
+                } },
+                Modifier.weight(1f),
+            )
+            fab()
+        }
         }
     }
     }
@@ -589,7 +623,10 @@ private fun Browser() {
             val one = fs.singleOrNull()
             val isPayload = remember(one) { one != null && hasPayload(one) }
             val R: @Composable (String, () -> Unit) -> Unit = { t, act -> OptionRow(t) { dlg = null; act() } }
-            ModalBottomSheet(onDismissRequest = { dlg = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            ModalBottomSheet(
+                onDismissRequest = { dlg = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = glassOr(BottomSheetDefaults.ContainerColor), shape = glassShape(BottomSheetDefaults.ExpandedShape),
+            ) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                     Text(
                         one?.name ?: "${fs.size} items", Modifier.padding(horizontal = 24.dp, vertical = 8.dp),

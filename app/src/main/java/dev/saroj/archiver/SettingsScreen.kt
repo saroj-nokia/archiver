@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Info
@@ -90,7 +93,9 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
     BackHandler(onBack = onClose)
     val ctx = LocalContext.current
     var news by remember { mutableStateOf(false) }
+    val g = Prefs.glassUi
     Scaffold(
+        containerColor = if (g) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
@@ -98,13 +103,22 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        val panel = RoundedCornerShape(28.dp)
+        Column(
+            Modifier.padding(pad).then(if (g) Modifier.padding(12.dp).glass(panel).clip(panel) else Modifier)
+                .verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        ) {
             Section("Appearance")
             Choice("Theme", null, Icons.Default.Brightness6, listOf(0 to "System", 1 to "Light", 2 to "Dark"), Prefs.theme, Prefs::putTheme)
             SettingRow(
                 "Dynamic colour", "Use colours from your wallpaper", Icons.Default.Palette,
                 Modifier.clickable { Prefs.putDynamic(!Prefs.dynamic) },
             ) { Switch(Prefs.dynamic, null) }
+
+            Choice(
+                "Interface style", "Glass is experimental: a translucent look, a little more GPU work on older phones",
+                Icons.Default.AutoAwesome, listOf(0 to "Classic", 1 to "Glass"), if (g) 1 else 0,
+            ) { Prefs.putGlass(it == 1) }
 
             Section("Archives")
             Choice(
@@ -128,6 +142,7 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
     }
     if (news) AlertDialog(
         onDismissRequest = { news = false },
+        containerColor = glassDialogColor(), shape = glassDialogShape(),
         title = { Text("What's new") },
         text = {
             val lines = remember { runCatching { ctx.assets.open("CHANGELOG.md").bufferedReader().readText().lines() }.getOrDefault(listOf("Changelog unavailable")) }

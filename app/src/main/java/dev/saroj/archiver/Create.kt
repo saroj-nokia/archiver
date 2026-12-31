@@ -96,6 +96,7 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
     val dicts = listOf(0 to "Auto", 1 to "1 MB", 4 to "4 MB", 16 to "16 MB", 64 to "64 MB")
     AlertDialog(
         onDismissRequest = onCancel,
+        containerColor = glassDialogColor(), shape = glassDialogShape(),
         title = { Text("Create archive") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {

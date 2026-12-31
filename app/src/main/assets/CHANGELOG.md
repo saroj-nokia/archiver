@@ -1,3 +1,6 @@
+## 0.7.0 - 2026-12-31
+- New experimental "Glass" look (Settings > Appearance > Interface style, off by default): a soft gradient background, a translucent file panel, a floating bar at the bottom (Browse, Places, Search, Settings) and glass Settings, Create archive and options sheet. The classic look is unchanged. Other screens (viewers, archive browser) keep the classic look for now.
+
 ## 0.6.0 - 2026-12-30
 - Payload extraction now handles incremental OTAs: it detects them, asks for the folder with the previous version's images and checks the files are there. Partitions that use update methods the extractor cannot rebuild yet (PUFFDIFF, ZUCCHINI, LZ4DIFF) now give a clear message listing them, and the other partitions still extract.
 
