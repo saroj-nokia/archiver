@@ -423,7 +423,7 @@ private fun Browser() {
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = glassOr(DrawerDefaults.containerColor)) {
+            ModalDrawerSheet(drawerContainerColor = glassOr(DrawerDefaults.modalContainerColor)) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("Storage", Modifier.padding(horizontal = 28.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
                     vols.forEach { (name, f) ->

@@ -161,7 +161,7 @@ fun PayloadDialog(f: File, onClose: () -> Unit, onExtract: (List<String>, Map<St
             TextButton({ onExtract(map!!.keys.filter { it in picked }, map, if (delta.isEmpty()) null else File(oldDir)) }, enabled = map != null && picked.isNotEmpty() && missing.isEmpty()) { Text("Extract") }
         },
         dismissButton = {
-            Row {
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 if (map != null) TextButton({ picked = if (picked.size == map.size) emptySet() else map.keys }) {
                     Text(if (picked.size == map.size) "None" else "All")
                 }
