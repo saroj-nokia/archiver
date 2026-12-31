@@ -1,3 +1,6 @@
+## 0.9.1 - 2026-12-31
+- Under the hood: updated the build tools (Kotlin 2.4, Android Gradle Plugin 9, Compose 1.12, targets Android 37 APIs) and the Haze blur library to 2.0. No visible changes; if something looks or behaves differently, please tell me.
+
 ## 0.9.0 - 2026-12-31
 - New option in Settings (glass mode only): "Live blur (heavy)", off by default. When on, the bottom bar blurs the files scrolling under it as you scroll (uses the Haze library). It costs more GPU, so switch it off if scrolling feels slow.
 
