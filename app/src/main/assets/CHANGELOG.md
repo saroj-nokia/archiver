@@ -1,3 +1,6 @@
+## 0.8.5 - 2026-12-31
+- Glass: the side drawer (Storage, Favorites) is now a tinted glass panel with rounded edge and light border, the page behind it is blurred while it is open, the selected storage uses the accent tint, and the headings match the rest of the glass look.
+
 ## 0.8.4 - 2026-12-31
 - Extract payload: the None/All and Cancel buttons no longer touch each other.
 

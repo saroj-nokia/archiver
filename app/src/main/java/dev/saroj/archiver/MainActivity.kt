@@ -423,11 +423,16 @@ private fun Browser() {
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
-            ModalDrawerSheet(drawerContainerColor = glassOr(DrawerDefaults.modalContainerColor)) {
+            ModalDrawerSheet(
+                drawerContainerColor = if (Prefs.glassUi) gSheet() else DrawerDefaults.modalContainerColor,
+                drawerShape = if (Prefs.glassUi) RoundedCornerShape(topEnd = 34.dp, bottomEnd = 34.dp) else DrawerDefaults.shape,
+                modifier = if (Prefs.glassUi) Modifier.border(1.dp, gEdge(), RoundedCornerShape(topEnd = 34.dp, bottomEnd = 34.dp)) else Modifier,
+            ) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("Storage", Modifier.padding(horizontal = 28.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
+                    DrawerHeading("Storage")
                     vols.forEach { (name, f) ->
                         NavigationDrawerItem(
+ colors = glassNav(),
                             label = { Text(name) },
                             icon = { Icon(if (f == root) Icons.Default.PhoneAndroid else Icons.Default.SdCard, null) },
                             selected = f == vroot && dir == vroot,
@@ -435,9 +440,10 @@ private fun Browser() {
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }
-                    Text("Favorites", Modifier.padding(horizontal = 28.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
+                    DrawerHeading("Favorites")
                     Prefs.favorites.forEach { path ->
                         NavigationDrawerItem(
+ colors = glassNav(),
                             label = { Text(File(path).name.ifEmpty { path }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             icon = { Icon(Icons.Default.Folder, null) },
                             badge = {
@@ -453,6 +459,7 @@ private fun Browser() {
                         )
                     }
                     if (dir.path !in Prefs.favorites) NavigationDrawerItem(
+ colors = glassNav(),
                         label = { Text("Add this folder") },
                         icon = { Icon(Icons.Default.Star, null) },
                         selected = false,
@@ -460,6 +467,7 @@ private fun Browser() {
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     NavigationDrawerItem(
+ colors = glassNav(),
                         label = { Text("Android/data, root, Shizuku") },
                         icon = { Icon(Icons.Default.Folder, null) },
                         selected = false,
@@ -467,6 +475,7 @@ private fun Browser() {
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     if (!Prefs.glassUi) NavigationDrawerItem(
+ colors = glassNav(),
                         label = { Text("Settings") },
                         icon = { Icon(Icons.Default.SettingsIcon, null) },
                         selected = false,
@@ -532,7 +541,7 @@ private fun Browser() {
         }
     }
     Scaffold(
-        modifier = if (Prefs.glassUi && dlg != null) Modifier.blur(16.dp) else Modifier, // static while a dialog is open, so drawn once
+        modifier = if (Prefs.glassUi && (dlg != null || drawer.targetValue == DrawerValue.Open)) Modifier.blur(16.dp) else Modifier, // static while a dialog is open, so drawn once
         snackbarHost = { SnackbarHost(snack, Modifier.padding(bottom = if (Prefs.glassUi) 80.dp else 0.dp)) },
         topBar = {
             if (!Prefs.glassUi) TopAppBar(
@@ -987,6 +996,12 @@ private fun GlassRow(fi: FI, picked: Boolean, onClick: () -> Unit, onPick: () ->
             Icon(Icons.Default.Check, null, Modifier.size(14.dp), tint = gOnAccent())
         }
     }
+}
+
+@Composable
+private fun DrawerHeading(text: String) {
+    if (Prefs.glassUi) Text(text.uppercase(), Modifier.padding(horizontal = 28.dp, vertical = 16.dp), color = gSub(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+    else Text(text, Modifier.padding(horizontal = 28.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
 }
 
 @Composable

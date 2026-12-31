@@ -42,6 +42,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.AlertDialog as M3AlertDialog
@@ -306,3 +307,8 @@ fun glassCheck() =
 @Composable
 fun glassSwitch() =
     if (Prefs.glassUi) SwitchDefaults.colors(checkedTrackColor = gAccent(), checkedThumbColor = gOnAccent(), checkedBorderColor = gAccent()) else SwitchDefaults.colors()
+
+@Composable
+fun glassNav() =
+    if (Prefs.glassUi) NavigationDrawerItemDefaults.colors(selectedContainerColor = gAccent().copy(0.22f), unselectedContainerColor = Color.Transparent)
+    else NavigationDrawerItemDefaults.colors()
