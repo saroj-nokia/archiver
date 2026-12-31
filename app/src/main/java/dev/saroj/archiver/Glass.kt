@@ -121,7 +121,7 @@ fun GlassTabBar(items: List<Pair<ImageVector, String>>, selected: Int, onPick: (
     val live = haze != null && Prefs.liveBlur
     Row(
         modifier.height(64.dp).clip(bar)
-            .then(if (live) Modifier.hazeBlur(input = HazeInput.Sources(haze!!), style = HazeBlurStyle { blurRadius(20.dp) }) else Modifier)
+            .then(if (live) Modifier.hazeBlur(input = HazeInput.Sources(haze), style = HazeBlurStyle { blurRadius(20.dp) }) else Modifier)
             .background(MaterialTheme.colorScheme.surface.copy(if (live) 0.35f else 0.7f), bar).glass(bar).padding(6.dp),
     ) {
         items.forEachIndexed { i, (icon, label) ->
