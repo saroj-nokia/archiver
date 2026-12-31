@@ -21,14 +21,12 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -95,7 +93,6 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
     var news by remember { mutableStateOf(false) }
     val g = Prefs.glassUi
     Scaffold(
-        containerColor = if (g) Color.Transparent else MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
@@ -142,7 +139,6 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
     }
     if (news) AlertDialog(
         onDismissRequest = { news = false },
-        containerColor = glassDialogColor(), shape = glassDialogShape(),
         title = { Text("What's new") },
         text = {
             val lines = remember { runCatching { ctx.assets.open("CHANGELOG.md").bufferedReader().readText().lines() }.getOrDefault(listOf("Changelog unavailable")) }

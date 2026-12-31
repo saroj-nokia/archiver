@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -35,7 +34,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -235,12 +233,13 @@ fun PrivScreen(dest: File, clip: List<File>?, onClose: () -> Unit) {
             val p = path
             if (p != null && shell != null) {
                 if (!clip.isNullOrEmpty()) ExtendedFloatingActionButton(
+ containerColor = glassFab(), contentColor = glassFabContent(),
                     onClick = { work { clip.forEach { ok("cp -rn ${q(it.path)} ${q(p + "/")}") }; "Pasted ${clip.size} item(s)" } },
                     icon = { Icon(Icons.Default.ContentPaste, null) },
                     text = { Text("Paste ${clip.size} here") },
                 ) else FloatingActionButton({
                     work { ok("mkdir ${q(join(p, "New folder"))}"); "Created New folder" }
-                }) { Icon(Icons.Default.CreateNewFolder, "New folder") }
+                }, containerColor = glassFab(), contentColor = glassFabContent()) { Icon(Icons.Default.CreateNewFolder, "New folder") }
             }
         },
     ) { pad ->

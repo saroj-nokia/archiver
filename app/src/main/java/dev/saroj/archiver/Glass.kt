@@ -8,7 +8,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.AlertDialog as M3AlertDialog
+import androidx.compose.material3.DropdownMenu as M3DropdownMenu
+import androidx.compose.material3.Scaffold as M3Scaffold
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,7 +67,7 @@ fun Modifier.glass(shape: Shape): Modifier {
 /** Floating pill with a few tabs; the selected one is tinted. */
 @Composable
 fun GlassTabBar(items: List<Pair<ImageVector, String>>, selected: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.glass(RoundedCornerShape(32.dp)).padding(6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+    Row(modifier.background(MaterialTheme.colorScheme.surface.copy(0.7f), RoundedCornerShape(32.dp)).glass(RoundedCornerShape(32.dp)).padding(6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         items.forEachIndexed { i, (icon, label) ->
             val on = i == selected
             Column(
@@ -76,7 +85,7 @@ fun GlassTabBar(items: List<Pair<ImageVector, String>>, selected: Int, onPick: (
 
 /** Dialogs and sheets stay mostly opaque so text stays readable without a blur behind it. */
 @Composable
-fun glassOr(normal: Color): Color = if (Prefs.glassUi) MaterialTheme.colorScheme.surface.copy(alpha = 0.85f) else normal
+fun glassOr(normal: Color): Color = if (Prefs.glassUi) MaterialTheme.colorScheme.surface.copy(alpha = 0.88f) else normal
 
 @Composable
 fun glassShape(normal: Shape): Shape = if (Prefs.glassUi) RoundedCornerShape(34.dp) else normal
@@ -86,3 +95,38 @@ fun glassDialogColor() = glassOr(AlertDialogDefaults.containerColor)
 
 @Composable
 fun glassDialogShape() = glassShape(AlertDialogDefaults.shape)
+
+// Same-package stand-ins for the stock components: every screen picks up the glass look without touching its call sites.
+@Composable
+fun AlertDialog(
+    onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null, icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null,
+) = M3AlertDialog(onDismissRequest, confirmButton, modifier, dismissButton, icon, title, text, shape = glassDialogShape(), containerColor = glassDialogColor())
+
+@Composable
+fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    M3DropdownMenu(
+        expanded, onDismissRequest, modifier,
+        shape = glassShape(MenuDefaults.shape), containerColor = glassOr(MenuDefaults.containerColor), content = content,
+    )
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Scaffold(
+    modifier: Modifier = Modifier, topBar: @Composable () -> Unit = {}, snackbarHost: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    containerColor: Color = if (Prefs.glassUi) Color.Transparent else MaterialTheme.colorScheme.background,
+    content: @Composable (PaddingValues) -> Unit,
+) = M3Scaffold(modifier, topBar, snackbarHost = snackbarHost, floatingActionButton = floatingActionButton, containerColor = containerColor, content = content)
+
+@Composable
+fun glassChip() =
+    if (Prefs.glassUi) FilterChipDefaults.filterChipColors(containerColor = Color.Transparent, selectedContainerColor = MaterialTheme.colorScheme.primary.copy(0.28f))
+    else FilterChipDefaults.filterChipColors()
+
+@Composable
+fun glassFab() = if (Prefs.glassUi) MaterialTheme.colorScheme.surface.copy(0.88f) else FloatingActionButtonDefaults.containerColor
+
+@Composable
+fun glassFabContent() = if (Prefs.glassUi) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer

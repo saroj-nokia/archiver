@@ -68,13 +68,12 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.rememberDrawerState
@@ -91,7 +90,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -112,6 +110,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -387,7 +386,7 @@ private fun Browser() {
     ModalNavigationDrawer(
         drawerState = drawer,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(drawerContainerColor = glassOr(DrawerDefaults.containerColor)) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("Storage", Modifier.padding(horizontal = 28.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall)
                     vols.forEach { (name, f) ->
@@ -445,6 +444,7 @@ private fun Browser() {
         val c = clip
         if (c != null) {
             ExtendedFloatingActionButton(
+ containerColor = glassFab(), contentColor = glassFabContent(),
                 onClick = {
                     val target = dir
                     clip = null
@@ -464,11 +464,11 @@ private fun Browser() {
                 text = { Text("Paste") },
             )
         } else {
-            FloatingActionButton({ dlg = Dlg.NewFolder }) { Icon(Icons.Default.CreateNewFolder, "New folder") }
+            FloatingActionButton({ dlg = Dlg.NewFolder }, containerColor = glassFab(), contentColor = glassFabContent()) { Icon(Icons.Default.CreateNewFolder, "New folder") }
         }
     }
     Scaffold(
-        containerColor = if (Prefs.glassUi) Color.Transparent else MaterialTheme.colorScheme.background,
+        modifier = if (Prefs.glassUi && dlg != null) Modifier.blur(16.dp) else Modifier, // static while a dialog is open, so drawn once
         snackbarHost = { SnackbarHost(snack, Modifier.padding(bottom = if (Prefs.glassUi) 80.dp else 0.dp)) },
         topBar = {
             TopAppBar(
@@ -505,10 +505,11 @@ private fun Browser() {
                         IconButton({ sel = files.toSet() }) { Icon(Icons.Default.SelectAll, "Select all") }
                         IconButton({ dlg = Dlg.Options(sel.toList()) }) { Icon(Icons.Default.MoreVert, "Options") }
                     } else {
-                        if (query == null) IconButton({ query = "" }) { Icon(Icons.Default.Search, "Search") }
+                        if (query == null && !Prefs.glassUi) IconButton({ query = "" }) { Icon(Icons.Default.Search, "Search") }
                         IconButton({ grid = !grid }) {
                             if (grid) Icon(Icons.AutoMirrored.Filled.ViewList, "List view") else Icon(Icons.Default.GridView, "Grid view")
                         }
+                        if (Prefs.glassUi) IconButton({ viewer = View.Config }) { Icon(Icons.Default.SettingsIcon, "Settings") }
                         IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             SortBy.entries.forEach { s ->
@@ -548,6 +549,7 @@ private fun Browser() {
                         selected = i == active,
                         onClick = { if (i != active) switchTo(i) },
                         label = { Text(if (d == root) "Internal" else d.name.ifEmpty { "/" }, maxLines = 1) },
+                        colors = glassChip(),
                         trailingIcon = if (tabs.size > 1) {
                             { Icon(Icons.Default.Close, "Close tab", Modifier.size(18.dp).clickable { closeTab(i) }) }
                         } else null,
@@ -588,13 +590,12 @@ private fun Browser() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassTabBar(
-                listOf(Icons.Default.Folder to "Browse", Icons.Default.SdCard to "Places", Icons.Default.Search to "Search", Icons.Default.SettingsIcon to "Settings"),
+                listOf(Icons.Default.Folder to "Browse", Icons.Default.SdCard to "Places", Icons.Default.Search to "Search"),
                 if (query != null) 2 else 0,
                 { when (it) {
                     0 -> { dir = vroot; query = null; sel = emptySet() }
                     1 -> scope.launch { drawer.open() }
-                    2 -> query = ""
-                    else -> viewer = View.Config
+                    else -> query = ""
                 } },
                 Modifier.weight(1f),
             )

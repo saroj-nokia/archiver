@@ -1,3 +1,7 @@
+## 0.7.1 - 2026-12-31
+- Glass look now covers every screen and popup: all dialogs, menus, the side drawer, folder tabs, buttons, and the viewers' and archive browser's backgrounds. The page behind a dialog or sheet is blurred so text no longer bleeds through.
+- Glass bar: Settings moved to a gear icon in the top bar (the duplicate tab is gone) and the bar is more solid so files scrolling under it don't clash with its labels.
+
 ## 0.7.0 - 2026-12-31
 - New experimental "Glass" look (Settings > Appearance > Interface style, off by default): a soft gradient background, a translucent file panel, a floating bar at the bottom (Browse, Places, Search, Settings) and glass Settings, Create archive and options sheet. The classic look is unchanged. Other screens (viewers, archive browser) keep the classic look for now.
 

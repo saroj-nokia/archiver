@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,7 +68,7 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun <T> Chips(options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit, enabled: (T) -> Boolean = { true }) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (v, t) -> FilterChip(value == v, { onPick(v) }, enabled = enabled(v), label = { Text(t) }) }
+        options.forEach { (v, t) -> FilterChip(value == v, { onPick(v) }, enabled = enabled(v), label = { Text(t) }, colors = glassChip()) }
     }
 }
 
@@ -96,7 +95,6 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
     val dicts = listOf(0 to "Auto", 1 to "1 MB", 4 to "4 MB", 16 to "16 MB", 64 to "64 MB")
     AlertDialog(
         onDismissRequest = onCancel,
-        containerColor = glassDialogColor(), shape = glassDialogShape(),
         title = { Text("Create archive") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
