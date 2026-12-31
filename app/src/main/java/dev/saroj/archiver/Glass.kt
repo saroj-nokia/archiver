@@ -2,7 +2,9 @@ package dev.saroj.archiver
 
 import androidx.compose.foundation.background
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -119,7 +121,7 @@ fun GlassTabBar(items: List<Pair<ImageVector, String>>, selected: Int, onPick: (
     val live = haze != null && Prefs.liveBlur
     Row(
         modifier.height(64.dp).clip(bar)
-            .then(if (live) Modifier.hazeEffect(haze) { blurRadius = 20.dp; noiseFactor = 0f } else Modifier)
+            .then(if (live) Modifier.hazeBlur(input = HazeInput.Sources(haze!!), style = HazeBlurStyle { blurRadius(20.dp) }) else Modifier)
             .background(MaterialTheme.colorScheme.surface.copy(if (live) 0.35f else 0.7f), bar).glass(bar).padding(6.dp),
     ) {
         items.forEachIndexed { i, (icon, label) ->
