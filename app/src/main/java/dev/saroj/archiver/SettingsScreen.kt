@@ -179,7 +179,7 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
                 SettingRow(
                     "Dynamic colour", "Use colours from your wallpaper", Icons.Default.Palette,
                     Modifier.clickable { Prefs.putDynamic(!Prefs.dynamic) },
-                ) { Switch(Prefs.dynamic, null) }
+                ) { Switch(Prefs.dynamic, null, colors = glassSwitch()) }
                 GlassDivider()
                 StylePicker()
             }
@@ -200,7 +200,7 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
                 SettingRow(
                     "Incremental updates (experimental)", "Download a small patch instead of the full APK when one exists. Falls back to the full download if anything goes wrong.",
                     Icons.Default.Science, Modifier.clickable { Prefs.putDelta(!Prefs.deltaUpdates) },
-                ) { Switch(Prefs.deltaUpdates, null) }
+                ) { Switch(Prefs.deltaUpdates, null, colors = glassSwitch()) }
                 GlassDivider()
                 SettingRow("What's new", "Changes in each version", Icons.Default.NewReleases, Modifier.clickable { news = true })
                 GlassDivider()

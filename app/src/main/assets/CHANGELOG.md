@@ -1,3 +1,6 @@
+## 0.8.3 - 2026-12-31
+- Glass: the tick in checkboxes (Extract payload list) was pale on a pale box and hard to see; checkboxes and switches now use the accent colour with a dark tick.
+
 ## 0.8.2 - 2026-12-31
 - Glass dialogs that appear outside the file list (such as "Installed Archiver") no longer show black text on the dark background; the text now follows the theme. Dialogs are also a little more solid.
 

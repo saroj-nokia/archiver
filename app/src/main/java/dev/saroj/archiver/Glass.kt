@@ -40,7 +40,9 @@ import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.AlertDialog as M3AlertDialog
 import androidx.compose.material3.DropdownMenu as M3DropdownMenu
@@ -295,3 +297,12 @@ fun fieldColors() =
         focusedContainerColor = Color.White.copy(if (darkTheme) 0.08f else 0.7f),
         unfocusedContainerColor = Color.White.copy(if (darkTheme) 0.08f else 0.7f),
     ) else OutlinedTextFieldDefaults.colors()
+
+// Material's default checked colours go pale on the glass background, which hides the tick; use the accent with a dark tick.
+@Composable
+fun glassCheck() =
+    if (Prefs.glassUi) CheckboxDefaults.colors(checkedColor = gAccent(), checkmarkColor = gOnAccent(), uncheckedColor = gSub()) else CheckboxDefaults.colors()
+
+@Composable
+fun glassSwitch() =
+    if (Prefs.glassUi) SwitchDefaults.colors(checkedTrackColor = gAccent(), checkedThumbColor = gOnAccent(), checkedBorderColor = gAccent()) else SwitchDefaults.colors()

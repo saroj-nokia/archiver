@@ -150,7 +150,7 @@ fun PayloadDialog(f: File, onClose: () -> Unit, onExtract: (List<String>, Map<St
                             Modifier.fillMaxWidth().clickable { picked = if (name in picked) picked - name else picked + name },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Checkbox(name in picked, { picked = if (name in picked) picked - name else picked + name })
+                            Checkbox(name in picked, { picked = if (name in picked) picked - name else picked + name }, colors = glassCheck())
                             Text("$name  ·  ${Formatter.formatFileSize(ctx, size)}")
                         }
                     }

@@ -157,7 +157,7 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                                     Text("Solid archive", style = MaterialTheme.typography.bodyLarge)
                                     Text("Smaller, but slower to edit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Switch(solid, null)
+                                Switch(solid, null, colors = glassSwitch())
                             }
                         }
                     }
