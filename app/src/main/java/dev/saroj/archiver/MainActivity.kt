@@ -94,7 +94,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -109,6 +108,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.ensureActive
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material.icons.filled.InstallMobile
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -253,9 +273,25 @@ private fun Browser() {
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var infos by remember { mutableStateOf(emptyList<FI>()) }
-    val files = remember(infos) { infos.map { it.f } }
+    var modeRaw by remember { mutableIntStateOf(0) } // glass bar: 0 browse, 1 recent, 2 archives
+    val mode = if (Prefs.glassUi) modeRaw else 0
+    var scanned by remember { mutableStateOf(emptyList<FI>()) }
+    var scanning by remember { mutableStateOf(false) }
+    val q = query.orEmpty()
+    val scanShown = remember(scanned, q) { if (q.isEmpty()) scanned else scanned.filter { it.name.contains(q, ignoreCase = true) } }
+    val shown = if (mode == 0) infos else scanShown
+    val files = remember(shown) { shown.map { it.f } }
 
     LaunchedEffect(sort, desc, grid, hidden) { Prefs.saveBrowse(sort, desc, grid, hidden) }
+
+    LaunchedEffect(mode, vroot, hidden, tick) { // Recent / Archives: one scan, only while that tab is open
+        if (mode == 0) return@LaunchedEffect
+        scanned = emptyList()
+        scanning = true
+        try {
+            scanned = withContext(Dispatchers.IO) { vroot.newestFiles(mode == 2, hidden, alive = { ensureActive() }) }
+        } finally { scanning = false }
+    }
 
     LaunchedEffect(dir, sort, desc, hidden, query, tick) {
         infos = withContext(Dispatchers.IO) { dir.sortedChildren(sort, desc, hidden, query.orEmpty()) }
@@ -320,11 +356,12 @@ private fun Browser() {
         }
     }
 
-    BackHandler(enabled = viewer == null && (drawer.isOpen || sel.isNotEmpty() || query != null || dir != vroot)) {
+    BackHandler(enabled = viewer == null && (drawer.isOpen || sel.isNotEmpty() || query != null || mode != 0 || dir != vroot)) {
         when {
             drawer.isOpen -> scope.launch { drawer.close() }
             sel.isNotEmpty() -> sel = emptySet()
             query != null -> query = null
+            mode != 0 -> modeRaw = 0
             else -> dir = dir.parentFile ?: vroot
         }
     }
@@ -429,7 +466,7 @@ private fun Browser() {
                         onClick = { viewer = View.Priv; scope.launch { drawer.close() } },
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
-                    NavigationDrawerItem(
+                    if (!Prefs.glassUi) NavigationDrawerItem(
                         label = { Text("Settings") },
                         icon = { Icon(Icons.Default.SettingsIcon, null) },
                         selected = false,
@@ -440,6 +477,32 @@ private fun Browser() {
             }
         },
     ) {
+    val sortMenu: @Composable () -> Unit = {
+        if (Prefs.glassUi) {
+            DropdownMenuItem(
+                text = { Text(if (grid) "List view" else "Grid view") },
+                onClick = { grid = !grid; menu = false },
+            )
+            DropdownMenuItem(text = { Text("New tab") }, onClick = { newTab(); menu = false })
+        }
+        SortBy.entries.forEach { s ->
+            DropdownMenuItem(
+                text = { Text("Sort by ${s.name.lowercase()}") },
+                trailingIcon = { if (sort == s) Icon(Icons.Default.Check, null) },
+                onClick = { sort = s; menu = false },
+            )
+        }
+        DropdownMenuItem(
+            text = { Text("Descending") },
+            trailingIcon = { if (desc) Icon(Icons.Default.Check, null) },
+            onClick = { desc = !desc; menu = false },
+        )
+        DropdownMenuItem(
+            text = { Text("Show hidden files") },
+            trailingIcon = { if (hidden) Icon(Icons.Default.Check, null) },
+            onClick = { hidden = !hidden; menu = false },
+        )
+    }
     val fab: @Composable () -> Unit = {
         val c = clip
         if (c != null) {
@@ -464,14 +527,15 @@ private fun Browser() {
                 text = { Text("Paste") },
             )
         } else {
-            FloatingActionButton({ dlg = Dlg.NewFolder }, containerColor = glassFab(), contentColor = glassFabContent()) { Icon(Icons.Default.CreateNewFolder, "New folder") }
+            if (Prefs.glassUi) GlassFab(Icons.Default.Add, "New folder") { dlg = Dlg.NewFolder }
+            else FloatingActionButton({ dlg = Dlg.NewFolder }) { Icon(Icons.Default.CreateNewFolder, "New folder") }
         }
     }
     Scaffold(
         modifier = if (Prefs.glassUi && dlg != null) Modifier.blur(16.dp) else Modifier, // static while a dialog is open, so drawn once
         snackbarHost = { SnackbarHost(snack, Modifier.padding(bottom = if (Prefs.glassUi) 80.dp else 0.dp)) },
         topBar = {
-            TopAppBar(
+            if (!Prefs.glassUi) TopAppBar(
                 title = {
                     when {
                         sel.isNotEmpty() -> Text("${sel.size} selected", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -505,30 +569,13 @@ private fun Browser() {
                         IconButton({ sel = files.toSet() }) { Icon(Icons.Default.SelectAll, "Select all") }
                         IconButton({ dlg = Dlg.Options(sel.toList()) }) { Icon(Icons.Default.MoreVert, "Options") }
                     } else {
-                        if (query == null && !Prefs.glassUi) IconButton({ query = "" }) { Icon(Icons.Default.Search, "Search") }
+                        if (query == null) IconButton({ query = "" }) { Icon(Icons.Default.Search, "Search") }
                         IconButton({ grid = !grid }) {
                             if (grid) Icon(Icons.AutoMirrored.Filled.ViewList, "List view") else Icon(Icons.Default.GridView, "Grid view")
                         }
-                        if (Prefs.glassUi) IconButton({ viewer = View.Config }) { Icon(Icons.Default.SettingsIcon, "Settings") }
                         IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            SortBy.entries.forEach { s ->
-                                DropdownMenuItem(
-                                    text = { Text("Sort by ${s.name.lowercase()}") },
-                                    trailingIcon = { if (sort == s) Icon(Icons.Default.Check, null) },
-                                    onClick = { sort = s; menu = false },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text("Descending") },
-                                trailingIcon = { if (desc) Icon(Icons.Default.Check, null) },
-                                onClick = { desc = !desc; menu = false },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Show hidden files") },
-                                trailingIcon = { if (hidden) Icon(Icons.Default.Check, null) },
-                                onClick = { hidden = !hidden; menu = false },
-                            )
+                            sortMenu()
                         }
                     }
                 },
@@ -538,7 +585,49 @@ private fun Browser() {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Row(
+            if (Prefs.glassUi) {
+                val title = when {
+                    sel.isNotEmpty() -> "${sel.size} selected"
+                    mode == 1 -> "Recent"
+                    mode == 2 -> "Archives"
+                    dir == vroot -> vname
+                    else -> dir.name
+                }
+                GlassHeader(vname, title) {
+                    if (sel.isNotEmpty()) GlassIconButton(Icons.Default.Close, "Clear selection") { sel = emptySet() }
+                    else if (query == null) GlassIconButton(Icons.Default.Search, "Search") { query = "" }
+                    Box {
+                        GlassIconButton(Icons.Default.MoreVert, "More") { if (sel.isNotEmpty()) dlg = Dlg.Options(sel.toList()) else menu = true }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { sortMenu() }
+                    }
+                }
+                val pill = RoundedCornerShape(50)
+                if (query != null) TextField(
+                    value = q, onValueChange = { query = it }, singleLine = true,
+                    placeholder = { Text(if (mode == 0) "Search this folder" else "Search") },
+                    shape = pill,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp).glass(pill),
+                ) else if (mode == 0) {
+                    val rel = dir.path.removePrefix(vroot.path).split('/').filter { it.isNotEmpty() }
+                    val parts = if (rel.size > 2) listOf("\u2026") + rel.takeLast(2) else rel
+                    Row(
+                        Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp).clip(pill).background(MaterialTheme.colorScheme.surface.copy(0.45f), pill).glass(pill)
+                            .clickable { if (dir != vroot) dir = dir.parentFile ?: vroot else scope.launch { drawer.open() } }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(vname, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (parts.isEmpty()) MaterialTheme.colorScheme.onSurface else gSub(), maxLines = 1)
+                        parts.forEachIndexed { i, part ->
+                            Icon(Icons.Default.ChevronRight, null, Modifier.size(14.dp), tint = gSub())
+                            Text(part, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (i == parts.lastIndex) MaterialTheme.colorScheme.onSurface else gSub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            if (!Prefs.glassUi || tabs.size > 1) Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -557,6 +646,7 @@ private fun Browser() {
                 }
                 IconButton({ newTab() }) { Icon(Icons.Default.Add, "New tab") }
             }
+            if (scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (busy) Progress.pct.let { p -> if (p in 0..100) LinearProgressIndicator({ p / 100f }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth()) }
             val onOpen: (File) -> Unit = { f ->
                 when {
@@ -567,39 +657,49 @@ private fun Browser() {
             }
             val g = Prefs.glassUi
             val shape = RoundedCornerShape(28.dp)
-            val panel = if (g) Modifier.weight(1f).padding(horizontal = 12.dp).glass(shape).clip(shape) else Modifier
-            val tail = if (g) 96.dp else 0.dp // room for the floating bar
+            val panel = if (g) Modifier.weight(1f).padding(horizontal = 16.dp).glass(shape).clip(shape) else Modifier
+            val tail = if (g) 108.dp else 0.dp // room for the floating bar
             Box(panel) {
             if (grid) {
                 LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + tail)) {
-                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
+                    items(shown, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(bottom = tail)) {
-                    items(infos, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, false, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
+                    itemsIndexed(shown, key = { _, x -> x.f.path }) { i, fi ->
+                        val open = { onOpen(fi.f) }
+                        val pick = { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }
+                        if (g) Column {
+                            GlassRow(fi, fi.f in sel, open, pick)
+                            if (i < shown.lastIndex) GlassDivider(70.dp)
+                        } else Entry(fi, fi.f in sel, false, open, pick)
+                    }
                 }
             }
-            if (files.isEmpty() && !busy) {
+            if (shown.isEmpty() && !busy && !scanning) {
                 Text("Nothing here", Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center)
             }
             }
         }
         if (Prefs.glassUi) Row(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassTabBar(
-                listOf(Icons.Default.Folder to "Browse", Icons.Default.SdCard to "Places", Icons.Default.Search to "Search"),
-                if (query != null) 2 else 0,
-                { when (it) {
-                    0 -> { dir = vroot; query = null; sel = emptySet() }
-                    1 -> scope.launch { drawer.open() }
-                    else -> query = ""
-                } },
+                listOf(Icons.Default.Folder to "Browse", Icons.Default.History to "Recent", Icons.Default.FolderZip to "Archives", Icons.Default.Tune to "Settings"),
+                mode,
+                {
+                    sel = emptySet(); query = null
+                    when (it) {
+                        0 -> if (modeRaw == 0) dir = vroot else modeRaw = 0
+                        3 -> viewer = View.Config
+                        else -> modeRaw = it
+                    }
+                },
                 Modifier.weight(1f),
             )
-            fab()
+            if (mode == 0) fab()
         }
         }
     }
@@ -623,35 +723,38 @@ private fun Browser() {
             val fs = d.fs
             val one = fs.singleOrNull()
             val isPayload = remember(one) { one != null && hasPayload(one) }
-            val R: @Composable (String, () -> Unit) -> Unit = { t, act -> OptionRow(t) { dlg = null; act() } }
+            val opts = mutableListOf<Triple<ImageVector, String, () -> Unit>>()
+            fun opt(i: ImageVector, t: String, act: () -> Unit) { opts += Triple(i, t, act) }
+            if (one != null) {
+                opt(Icons.Default.FolderOpen, "Open") { if (one.isDirectory) { dir = one; query = null; modeRaw = 0 } else openFile(one) }
+                opt(Icons.Default.Info, "Info") { dlg = Dlg.Info(one) }
+                if (one.kind() == Kind.Apk) {
+                    opt(Icons.Default.InstallMobile, "Install") { dlg = Dlg.Install(one) }
+                    opt(Icons.Default.FolderZip, "Open as archive") { viewer = View.Archive(one) }
+                }
+                if (one.kind() == Kind.Archive || one.kind() == Kind.Bundle) opt(Icons.Default.Unarchive, "Extract\u2026") { dlg = Dlg.Extract(one) }
+                if (isPayload) opt(Icons.Default.Memory, "Payload\u2026") { dlg = Dlg.Payload(one) }
+            }
+            opt(Icons.Default.CheckCircle, if (sel.isEmpty()) "Select" else "Select all") { sel = if (sel.isEmpty()) fs.toSet() else files.toSet() }
+            opt(Icons.Default.ContentCopy, "Copy") { clip = fs to false; sel = emptySet() }
+            opt(Icons.Default.ContentCut, "Cut") { clip = fs to true; sel = emptySet() }
+            if (one != null) opt(Icons.Default.DriveFileRenameOutline, "Rename") { dlg = Dlg.Rename(one) }
+            opt(Icons.Default.Archive, "Compress") { dlg = Dlg.Create(fs) }
+            if (one != null && one.isDirectory && one.path !in Prefs.favorites) {
+                opt(Icons.Default.Star, "Favorite") { Prefs.putFavorites(Prefs.favorites + one.path) }
+            }
+            opt(Icons.Default.Delete, "Delete") { dlg = Dlg.Delete(fs) }
             ModalBottomSheet(
                 onDismissRequest = { dlg = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = glassOr(BottomSheetDefaults.ContainerColor), shape = glassShape(BottomSheetDefaults.ExpandedShape),
             ) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                if (Prefs.glassUi) GlassActions(fs, opts) { dlg = null }
+                else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                     Text(
                         one?.name ?: "${fs.size} items", Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    if (one != null) {
-                        R("Open") { if (one.isDirectory) { dir = one; query = null } else openFile(one) }
-                        R("Info") { dlg = Dlg.Info(one) }
-                        if (one.kind() == Kind.Apk) {
-                            R("Install") { dlg = Dlg.Install(one) }
-                            R("Open as archive") { viewer = View.Archive(one) }
-                        }
-                        if (one.kind() == Kind.Archive || one.kind() == Kind.Bundle) R("Extract…") { dlg = Dlg.Extract(one) }
-                        if (isPayload) R("Extract payload partitions…") { dlg = Dlg.Payload(one) }
-                    }
-                    R(if (sel.isEmpty()) "Select" else "Select all") { sel = if (sel.isEmpty()) fs.toSet() else files.toSet() }
-                    R("Copy") { clip = fs to false; sel = emptySet() }
-                    R("Cut") { clip = fs to true; sel = emptySet() }
-                    if (one != null) R("Rename") { dlg = Dlg.Rename(one) }
-                    R("Add to archive") { dlg = Dlg.Create(fs) }
-                    if (one != null && one.isDirectory && one.path !in Prefs.favorites) {
-                        R("Add to favorites") { Prefs.putFavorites(Prefs.favorites + one.path) }
-                    }
-                    R("Delete") { dlg = Dlg.Delete(fs) }
+                    opts.forEach { (_, t, act) -> OptionRow(t) { dlg = null; act() } }
                 }
             }
         }
@@ -797,6 +900,91 @@ internal fun InputDialog(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/** The glass version of the options list: what is selected on top, the actions as a grid of tiles, then Cancel. */
+@Composable
+private fun GlassActions(fs: List<File>, opts: List<Triple<ImageVector, String, () -> Unit>>, close: () -> Unit) {
+    val ctx = LocalContext.current
+    val one = fs.singleOrNull()
+    val names = fs.joinToString(", ") { it.name }
+    val total = remember(fs) { fs.sumOf { if (it.isDirectory) 0L else it.length() } }
+    val tile = RoundedCornerShape(22.dp)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(44.dp).background(Brush.verticalGradient(listOf(Color(0xFF8FB4FF), Color(0xFF5B8CF5))), RoundedCornerShape(14.dp)),
+                Alignment.Center,
+            ) {
+                Icon(if (one?.isDirectory == true) Icons.Default.Folder else if (one != null) Icons.Default.Description else Icons.Default.FolderZip, null, Modifier.size(24.dp), tint = Color(0xFF08122B))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(if (one != null) one.name else "${fs.size} selected", fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (total > 0) "$names  \u00b7  ${Formatter.formatShortFileSize(ctx, total)}" else names,
+                    fontSize = 13.sp, color = gSub(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        opts.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (icon, label, act) ->
+                    Column(
+                        Modifier.weight(1f).clip(tile).background(Color.White.copy(0.12f), tile).border(1.dp, gEdge().copy(0.5f), tile)
+                            .clickable(role = Role.Button) { close(); act() }.padding(top = 12.dp, bottom = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(icon, null, Modifier.size(24.dp))
+                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        val pill = RoundedCornerShape(25.dp)
+        Box(
+            Modifier.padding(top = 2.dp).fillMaxWidth().height(50.dp).clip(pill).background(Color.White.copy(0.14f), pill).border(1.dp, gEdge().copy(0.5f), pill)
+                .clickable(role = Role.Button, onClick = close),
+            Alignment.Center,
+        ) { Text("Cancel", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+/** One row of the glass list: a coloured tile (or thumbnail), name and details, and a check mark when picked. */
+@Composable
+private fun GlassRow(fi: FI, picked: Boolean, onClick: () -> Unit, onPick: () -> Unit) {
+    val ctx = LocalContext.current
+    val sub = remember(fi) {
+        val date = dateFmt.format(Date(fi.time))
+        if (fi.isDir) date else "${Formatter.formatShortFileSize(ctx, fi.size)} \u00b7 $date"
+    }
+    val tile = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().height(61.dp).background(if (picked) gAccent().copy(0.22f) else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onPick).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (!picked && (fi.kind == Kind.Image || fi.kind == Kind.Video)) {
+            AsyncImage(fi.f, null, Modifier.size(40.dp).clip(tile), contentScale = ContentScale.Crop)
+        } else {
+            val ink: Color
+            val icon: ImageVector
+            val fill: Brush
+            when {
+                fi.isDir -> { fill = Brush.verticalGradient(listOf(Color(0xFFFFD166), Color(0xFFF4A62A))); ink = Color(0xFF2A1A00); icon = Icons.Default.Folder }
+                fi.kind == Kind.Archive || fi.kind == Kind.Bundle -> { fill = Brush.verticalGradient(listOf(Color(0xFF8FB4FF), Color(0xFF5B8CF5))); ink = Color(0xFF08122B); icon = Icons.Default.FolderZip }
+                else -> { fill = SolidColor(gTile()); ink = MaterialTheme.colorScheme.onSurface; icon = Icons.Default.Description }
+            }
+            Box(Modifier.size(40.dp).background(fill, tile), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = ink) }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(fi.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, fontSize = 13.sp, color = gSub(), maxLines = 1)
+        }
+        if (picked) Box(Modifier.size(24.dp).background(gAccent(), CircleShape), Alignment.Center) {
+            Icon(Icons.Default.Check, null, Modifier.size(14.dp), tint = gOnAccent())
+        }
+    }
+}
+
 @Composable
 private fun OptionRow(text: String, onClick: () -> Unit) {
     ListItem(

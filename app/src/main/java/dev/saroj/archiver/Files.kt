@@ -128,3 +128,23 @@ fun File.moveTo(dst: File) {
     copyTree(dst) // different volume: copy, then delete only after the copy worked
     rmTree()
 }
+
+/**
+ * The newest [limit] files under this folder (only archives when [archivesOnly]), newest first. Hidden folders and Android/ are skipped
+ * (Android/ is unreadable anyway) and symlinked folders are not followed. Keeps only [limit] entries in memory, however many files there are.
+ * [alive] is called between files so a scan that is no longer wanted stops early.
+ */
+fun File.newestFiles(archivesOnly: Boolean, hidden: Boolean, limit: Int = 200, alive: () -> Unit = {}): List<FI> {
+    val keep = java.util.PriorityQueue<FI>(limit + 1, compareBy { it.time })
+    walkTopDown().onEnter { d ->
+        alive()
+        d == this || ((hidden || !d.isHidden) && d.name != "Android" && !Files.isSymbolicLink(d.toPath()))
+    }.forEach { f ->
+        if (!f.isFile || (!hidden && f.isHidden)) return@forEach
+        val k = f.kind()
+        if (archivesOnly && k != Kind.Archive && k != Kind.Bundle) return@forEach
+        keep += FI(f, false, f.length(), f.lastModified(), k)
+        if (keep.size > limit) keep.poll()
+    }
+    return keep.sortedByDescending { it.time }
+}

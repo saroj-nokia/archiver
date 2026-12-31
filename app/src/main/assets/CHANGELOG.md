@@ -1,3 +1,9 @@
+## 0.8.0 - 2026-12-31
+- Glass look redone to match the design: big title with round Search and More buttons, a path pill (tap it to go up), taller rows with coloured folder/archive tiles, and a floating bar with Browse, Recent, Archives and Settings plus a round + button.
+- Recent shows the newest files on the storage and Archives lists the archives on it. Each is scanned only while its tab is open.
+- Selecting files opens a grid of action tiles; dialogs have pill buttons; Settings and Create archive are rebuilt as glass cards, with Classic and Glass preview pictures for the interface style.
+- Classic is unchanged.
+
 ## 0.7.1 - 2026-12-31
 - Glass look now covers every screen and popup: all dialogs, menus, the side drawer, folder tabs, buttons, and the viewers' and archive browser's backgrounds. The page behind a dialog or sheet is blurred so text no longer bleeds through.
 - Glass bar: Settings moved to a gear icon in the top bar (the duplicate tab is gone) and the bar is more solid so files scrolling under it don't clash with its labels.

@@ -26,7 +26,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
 /** [type] is 7-Zip's -t name. [tar]: pack as .tar first, then compress it (two steps). [single]: compresses exactly one file. */
 enum class Fmt(val ext: String, val label: String, val type: String, val tar: Boolean = false, val single: Boolean = false) {
@@ -59,7 +60,8 @@ data class CreateOpts(val method: String = "", val dictMb: Int = 0, val solid: B
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (Prefs.glassUi) Text(title.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = gSub())
+        else Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         content()
     }
 }
@@ -68,7 +70,10 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun <T> Chips(options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit, enabled: (T) -> Boolean = { true }) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (v, t) -> FilterChip(value == v, { onPick(v) }, enabled = enabled(v), label = { Text(t) }, colors = glassChip()) }
+        options.forEach { (v, t) ->
+            if (Prefs.glassUi) GlassPill(t, value == v, enabled(v)) { onPick(v) }
+            else FilterChip(value == v, { onPick(v) }, enabled = enabled(v), label = { Text(t) })
+        }
     }
 }
 
@@ -97,9 +102,9 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
         onDismissRequest = onCancel,
         title = { Text("Create archive") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (Prefs.glassUi) 16.dp else 20.dp)) {
                 OutlinedTextField(
-                    name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true,
+                    name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = fieldShape(),
                     suffix = { Text(".${fmt.ext}") },
                 )
                 Group("Format") {
@@ -108,7 +113,8 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                 }
                 if (fmt != Fmt.Tar && fmt != Fmt.Wim) Group("Compression") {
                     val levels = listOf(0 to "Store", 1 to "Fast", 5 to "Normal", 9 to "Max")
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    if (Prefs.glassUi) GlassSegmented(levels, level, { level = it })
+                    else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         levels.forEachIndexed { i, (l, t) ->
                             SegmentedButton(level == l, { level = l }, SegmentedButtonDefaults.itemShape(i, levels.size), icon = {}, contentPadding = PaddingValues(horizontal = 4.dp), label = { Text(t, maxLines = 1) })
                         }
@@ -146,7 +152,7 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                 }
                 if (canPw) Group("Password") {
                     OutlinedTextField(
-                        pw, { pw = it }, Modifier.fillMaxWidth(), placeholder = { Text("Optional") }, singleLine = true,
+                        pw, { pw = it }, Modifier.fillMaxWidth(), placeholder = { Text("Optional") }, singleLine = true, shape = fieldShape(),
                         visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton({ showPw = !showPw }) { Icon(if (showPw) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showPw) "Hide password" else "Show password") }
