@@ -1,6 +1,8 @@
 package dev.saroj.archiver
 
 import androidx.compose.foundation.background
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -112,9 +114,14 @@ fun GlassDivider(start: androidx.compose.ui.unit.Dp = 16.dp) {
 
 /** Floating pill: Browse, Recent, Archives, Settings. The selected tab gets a lighter capsule. */
 @Composable
-fun GlassTabBar(items: List<Pair<ImageVector, String>>, selected: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun GlassTabBar(items: List<Pair<ImageVector, String>>, selected: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, haze: HazeState? = null) {
     val bar = RoundedCornerShape(32.dp)
-    Row(modifier.height(64.dp).background(MaterialTheme.colorScheme.surface.copy(0.7f), bar).glass(bar).padding(6.dp)) {
+    val live = haze != null && Prefs.liveBlur
+    Row(
+        modifier.height(64.dp).clip(bar)
+            .then(if (live) Modifier.hazeEffect(haze) { blurRadius = 20.dp; noiseFactor = 0f } else Modifier)
+            .background(MaterialTheme.colorScheme.surface.copy(if (live) 0.35f else 0.7f), bar).glass(bar).padding(6.dp),
+    ) {
         items.forEachIndexed { i, (icon, label) ->
             val on = i == selected
             val pill = RoundedCornerShape(26.dp)

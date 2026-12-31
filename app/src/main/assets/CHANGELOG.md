@@ -1,3 +1,6 @@
+## 0.9.0 - 2026-12-31
+- New option in Settings (glass mode only): "Live blur (heavy)", off by default. When on, the bottom bar blurs the files scrolling under it as you scroll (uses the Haze library). It costs more GPU, so switch it off if scrolling feels slow.
+
 ## 0.8.5 - 2026-12-31
 - Glass: the side drawer (Storage, Favorites) is now a tinted glass panel with rounded edge and light border, the page behind it is blurred while it is open, the selected storage uses the accent tint, and the headings match the rest of the glass look.
 

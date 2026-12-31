@@ -20,6 +20,7 @@ object Prefs {
     var desc by mutableStateOf(false); private set
     var grid by mutableStateOf(false); private set
     var hidden by mutableStateOf(false); private set
+    var liveBlur by mutableStateOf(false); private set // heavy: blur the list behind the glass bar as it scrolls
     var glassUi by mutableStateOf(false); private set // experimental look, off by default
     var deltaUpdates by mutableStateOf(false); private set // experimental, off by default
 
@@ -36,11 +37,13 @@ object Prefs {
         hidden = sp.getBoolean("hidden", false)
         deltaUpdates = sp.getBoolean("delta", false)
         glassUi = sp.getBoolean("glass", false)
+        liveBlur = sp.getBoolean("liveblur", false)
     }
 
     fun putTheme(v: Int) { theme = v; sp.edit().putInt("theme", v).apply() }
     fun putDynamic(v: Boolean) { dynamic = v; sp.edit().putBoolean("dynamic", v).apply() }
     fun putThreads(v: Int) { threads = v; sp.edit().putInt("threads", v).apply() }
+    fun putLiveBlur(v: Boolean) { liveBlur = v; sp.edit().putBoolean("liveblur", v).apply() }
     fun putGlass(v: Boolean) { glassUi = v; sp.edit().putBoolean("glass", v).apply() }
     fun putDelta(v: Boolean) { deltaUpdates = v; sp.edit().putBoolean("delta", v).apply() }
     fun putLevel(v: Int) { level = v; sp.edit().putInt("level", v).apply() }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Info
@@ -182,6 +183,13 @@ private fun SettingsMain(onClose: () -> Unit, onAbout: () -> Unit) {
                 ) { Switch(Prefs.dynamic, null, colors = glassSwitch()) }
                 GlassDivider()
                 StylePicker()
+                if (g) {
+                    GlassDivider()
+                    SettingRow(
+                        "Live blur (heavy)", "Blurs the list behind the bottom bar while you scroll. Uses more GPU: switch it off if scrolling feels slow.",
+                        Icons.Default.BlurOn, Modifier.clickable { Prefs.putLiveBlur(!Prefs.liveBlur) },
+                    ) { Switch(Prefs.liveBlur, null, colors = glassSwitch()) }
+                }
             }
             Group("Archives") {
                 Choice(

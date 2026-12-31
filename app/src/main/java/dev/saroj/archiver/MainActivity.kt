@@ -108,6 +108,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -273,6 +275,7 @@ private fun Browser() {
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     var infos by remember { mutableStateOf(emptyList<FI>()) }
+    val haze = rememberHazeState()
     var modeRaw by remember { mutableIntStateOf(0) } // glass bar: 0 browse, 1 recent, 2 archives
     val mode = if (Prefs.glassUi) modeRaw else 0
     var scanned by remember { mutableStateOf(emptyList<FI>()) }
@@ -670,11 +673,11 @@ private fun Browser() {
             val tail = if (g) 108.dp else 0.dp // room for the floating bar
             Box(panel) {
             if (grid) {
-                LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + tail)) {
+                LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.hazeSource(haze), contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + tail)) {
                     items(shown, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = tail)) {
+                LazyColumn(Modifier.hazeSource(haze), contentPadding = PaddingValues(bottom = tail)) {
                     itemsIndexed(shown, key = { _, x -> x.f.path }) { i, fi ->
                         val open = { onOpen(fi.f) }
                         val pick = { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }
@@ -706,7 +709,7 @@ private fun Browser() {
                         else -> modeRaw = it
                     }
                 },
-                Modifier.weight(1f),
+                Modifier.weight(1f), haze,
             )
             if (mode == 0) fab()
         }
