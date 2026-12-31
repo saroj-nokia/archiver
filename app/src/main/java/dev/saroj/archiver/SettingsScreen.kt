@@ -124,13 +124,12 @@ private fun StylePicker() {
 @Composable
 fun SettingRow(title: String, summary: String?, icon: ImageVector, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     ListItem(
-        headlineContent = { Text(title, fontWeight = if (Prefs.glassUi) FontWeight.SemiBold else null) },
         supportingContent = summary?.let { { Text(it) } },
         leadingContent = if (Prefs.glassUi) null else { { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
         trailingContent = trailing,
         modifier = modifier,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+) { Text(title, fontWeight = if (Prefs.glassUi) FontWeight.SemiBold else null) }
 }
 
 /** A setting with a few exclusive choices: title and summary, then a segmented button row under it. */

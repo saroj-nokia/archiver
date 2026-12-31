@@ -46,6 +46,11 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -321,3 +326,13 @@ fun glassSwitch() =
 fun glassNav() =
     if (Prefs.glassUi) NavigationDrawerItemDefaults.colors(selectedContainerColor = gAccent().copy(0.22f), unselectedContainerColor = Color.Transparent)
     else NavigationDrawerItemDefaults.colors()
+
+// shortcut: Material 1.13 deprecates these in favour of state-based text fields and rememberBottomSheetState; they still work,
+// and switching means rewriting the password fields around TextFieldState. Revisit when they are removed.
+@Suppress("DEPRECATION")
+fun hiddenText(hidden: Boolean): VisualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None
+
+@Suppress("DEPRECATION")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun optionsSheetState(): SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

@@ -757,7 +757,7 @@ private fun Browser() {
             }
             opt(Icons.Default.Delete, "Delete") { dlg = Dlg.Delete(fs) }
             ModalBottomSheet(
-                onDismissRequest = { dlg = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                onDismissRequest = { dlg = null }, sheetState = optionsSheetState(),
                 containerColor = if (Prefs.glassUi) gSheet() else BottomSheetDefaults.ContainerColor, shape = glassShape(BottomSheetDefaults.ExpandedShape),
             ) {
                 if (Prefs.glassUi) GlassActions(fs, opts) { dlg = null }
@@ -901,7 +901,7 @@ internal fun InputDialog(
                     onValueChange = { text = it },
                     label = { Text(label) },
                     singleLine = true,
-                    visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+                    visualTransformation = hiddenText(secret),
                     keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
                 )
             }
@@ -1010,10 +1010,9 @@ private fun DrawerHeading(text: String) {
 @Composable
 private fun OptionRow(text: String, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(text, style = MaterialTheme.typography.bodyLarge) },
         modifier = Modifier.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+) { Text(text, style = MaterialTheme.typography.bodyLarge) }
 }
 
 @Composable
@@ -1061,10 +1060,9 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
                     )
                 } else Icon(icon, null, Modifier.size(28.dp).clickable(onClick = onPick), tint)
             },
-            headlineContent = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = {
                 Text(sub)
             },
-        )
+) { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }

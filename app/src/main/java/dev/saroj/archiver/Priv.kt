@@ -283,9 +283,8 @@ fun PrivScreen(dest: File, clip: List<File>?, onClose: () -> Unit) {
                         ListItem(
                             modifier = Modifier.combinedClickable(onClick = { path = p }),
                             leadingContent = { Icon(Icons.Default.Folder, null) },
-                            headlineContent = { Text(label) },
                             supportingContent = { Text(p) },
-                        )
+) { Text(label) }
                     }
                 }
                 else -> {
@@ -305,8 +304,7 @@ fun PrivScreen(dest: File, clip: List<File>?, onClose: () -> Unit) {
                                 leadingContent = {
                                     Icon(if (picked) Icons.Default.Check else if (n.isDir) Icons.Default.Folder else Icons.Default.Description, null)
                                 },
-                                headlineContent = { Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            )
+) { Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                     if (nodes.isEmpty() && !busy) Text("Empty, or not readable", Modifier.fillMaxWidth().padding(32.dp))

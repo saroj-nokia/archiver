@@ -1,3 +1,6 @@
+## 0.9.4 - 2026-12-31
+- Build cleanup: moved list rows to the new list item form and gathered the deprecated password/sheet calls in one place. No visible change.
+
 ## 0.9.3 - 2026-12-31
 - Under the hood: Compose 1.13 (faster borders, lighter state handling) and Android 37.1 build target. No visible changes.
 

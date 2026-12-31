@@ -208,11 +208,10 @@ fun ArchiveScreen(archive: File, clip: List<File>?, onClose: () -> Unit, onOpen:
                         leadingContent = {
                             Icon(icon, null, Modifier.size(28.dp).clickable(onClick = toggle), MaterialTheme.colorScheme.onSurfaceVariant)
                         },
-                        headlineContent = { Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = if (n.isDir) null else {
                             { Text(Formatter.formatShortFileSize(ctx, n.size)) }
                         },
-                    )
+) { Text(n.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }

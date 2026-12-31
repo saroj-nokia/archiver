@@ -165,7 +165,7 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                 if (canPw) Group("Password") {
                     OutlinedTextField(
                         pw, { pw = it }, Modifier.fillMaxWidth(), placeholder = { Text("Optional") }, singleLine = true, shape = fieldShape(), colors = fieldColors(),
-                        visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
+                        visualTransformation = hiddenText(!showPw),
                         trailingIcon = {
                             IconButton({ showPw = !showPw }) { Icon(if (showPw) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showPw) "Hide password" else "Show password") }
                         },
