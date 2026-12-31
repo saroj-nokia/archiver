@@ -1,3 +1,8 @@
+## 0.8.1 - 2026-12-31
+- Glass: the actions sheet and dialogs are now see-through tinted glass over the blurred page (they were solid dark), and the text fields in Create archive have glass fills.
+- Create archive: formats, split sizes, methods and dictionary sizes sit in tidy equal-width rows instead of a ragged wrap.
+- Actions sheet: "Open as archive" no longer gets cut off, and a single file shows its size under its name instead of repeating the name.
+
 ## 0.8.0 - 2026-12-31
 - Glass look redone to match the design: big title with round Search and More buttons, a path pill (tap it to go up), taller rows with coloured folder/archive tiles, and a floating bar with Browse, Recent, Archives and Settings plus a round + button.
 - Recent shows the newest files on the storage and Archives lists the archives on it. Each is scanned only while its tab is open.

@@ -730,7 +730,7 @@ private fun Browser() {
                 opt(Icons.Default.Info, "Info") { dlg = Dlg.Info(one) }
                 if (one.kind() == Kind.Apk) {
                     opt(Icons.Default.InstallMobile, "Install") { dlg = Dlg.Install(one) }
-                    opt(Icons.Default.FolderZip, "Open as archive") { viewer = View.Archive(one) }
+                    opt(Icons.Default.FolderZip, "As archive") { viewer = View.Archive(one) }
                 }
                 if (one.kind() == Kind.Archive || one.kind() == Kind.Bundle) opt(Icons.Default.Unarchive, "Extract\u2026") { dlg = Dlg.Extract(one) }
                 if (isPayload) opt(Icons.Default.Memory, "Payload\u2026") { dlg = Dlg.Payload(one) }
@@ -746,7 +746,7 @@ private fun Browser() {
             opt(Icons.Default.Delete, "Delete") { dlg = Dlg.Delete(fs) }
             ModalBottomSheet(
                 onDismissRequest = { dlg = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = glassOr(BottomSheetDefaults.ContainerColor), shape = glassShape(BottomSheetDefaults.ExpandedShape),
+                containerColor = if (Prefs.glassUi) gSheet() else BottomSheetDefaults.ContainerColor, shape = glassShape(BottomSheetDefaults.ExpandedShape),
             ) {
                 if (Prefs.glassUi) GlassActions(fs, opts) { dlg = null }
                 else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -919,7 +919,11 @@ private fun GlassActions(fs: List<File>, opts: List<Triple<ImageVector, String, 
             Column(Modifier.weight(1f)) {
                 Text(if (one != null) one.name else "${fs.size} selected", fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (total > 0) "$names  \u00b7  ${Formatter.formatShortFileSize(ctx, total)}" else names,
+                    when {
+                        one != null -> if (one.isDirectory) "Folder" else Formatter.formatShortFileSize(ctx, total)
+                        total > 0 -> "$names  \u00b7  ${Formatter.formatShortFileSize(ctx, total)}"
+                        else -> names
+                    },
                     fontSize = 13.sp, color = gSub(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -933,7 +937,7 @@ private fun GlassActions(fs: List<File>, opts: List<Triple<ImageVector, String, 
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(icon, null, Modifier.size(24.dp))
-                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(label, Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }

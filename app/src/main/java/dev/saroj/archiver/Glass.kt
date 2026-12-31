@@ -98,6 +98,8 @@ fun Modifier.glass(shape: Shape): Modifier {
 @Composable fun gChip() = Color.White.copy(if (darkTheme) 0.18f else 0.75f)
 @Composable fun gSep() = if (darkTheme) Color.White.copy(0.12f) else Color(0xFF0B1220).copy(0.10f)
 @Composable fun gTile() = if (darkTheme) Color.White.copy(0.16f) else Color(0xFF0B1220).copy(0.07f)
+/** Tinted, see-through panel for dialogs and sheets; the page behind is blurred while one is open. */
+@Composable fun gSheet() = if (darkTheme) Color(0xFF262C46).copy(0.7f) else Color.White.copy(0.7f)
 @Composable fun gEdge() = Color.White.copy(if (darkTheme) 0.22f else 0.85f)
 
 @Composable
@@ -173,15 +175,16 @@ fun GlassSegmented(options: List<Pair<Int, String>>, value: Int, onPick: (Int) -
 }
 
 @Composable
-fun GlassPill(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+fun GlassPill(label: String, selected: Boolean, enabled: Boolean = true, modifier: Modifier = Modifier, grid: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
-        Modifier.alpha(if (enabled) 1f else 0.4f).clip(shape)
+        modifier.alpha(if (enabled) 1f else 0.4f).clip(shape)
             .background(if (selected) gAccent() else Color.White.copy(if (darkTheme) 0.10f else 0.7f), shape)
             .then(if (selected) Modifier else Modifier.border(1.dp, if (darkTheme) Color.White.copy(0.22f) else Color(0xFF0B1220).copy(0.12f), shape))
-            .clickable(enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+            .clickable(enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = if (grid) 4.dp else 16.dp, vertical = 8.dp),
+        Alignment.Center,
     ) {
-        Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = if (selected) gOnAccent() else MaterialTheme.colorScheme.onSurface)
+        Text(label, maxLines = 1, fontSize = if (grid) 13.sp else 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = if (selected) gOnAccent() else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -216,7 +219,7 @@ fun AlertDialog(
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier.padding(horizontal = 14.dp, vertical = 24.dp).fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface.copy(0.88f), shape).glass(shape).padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 18.dp),
+                .background(gSheet(), shape).glass(shape).padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 18.dp),
         ) {
             icon?.invoke()
             if (title != null) Box(Modifier.padding(bottom = 14.dp)) {
@@ -284,3 +287,10 @@ fun glassFabContent() = if (Prefs.glassUi) gOnAccent() else MaterialTheme.colorS
 
 @Composable
 fun fieldShape(): Shape = if (Prefs.glassUi) RoundedCornerShape(16.dp) else OutlinedTextFieldDefaults.shape
+
+@Composable
+fun fieldColors() =
+    if (Prefs.glassUi) OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color.White.copy(if (darkTheme) 0.08f else 0.7f),
+        unfocusedContainerColor = Color.White.copy(if (darkTheme) 0.08f else 0.7f),
+    ) else OutlinedTextFieldDefaults.colors()

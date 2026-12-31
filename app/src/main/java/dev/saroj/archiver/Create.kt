@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -68,7 +69,18 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Chips(options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit, enabled: (T) -> Boolean = { true }) {
+private fun <T> Chips(options: List<Pair<T, String>>, value: T, onPick: (T) -> Unit, enabled: (T) -> Boolean = { true }, cols: Int = 0) {
+    if (Prefs.glassUi && cols > 0) { // glass: equal-width cells in tidy rows instead of a ragged flow
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (v, t) -> GlassPill(t, value == v, enabled(v), Modifier.weight(1f), grid = true) { onPick(v) } }
+                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        return
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (v, t) ->
             if (Prefs.glassUi) GlassPill(t, value == v, enabled(v)) { onPick(v) }
@@ -104,11 +116,11 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (Prefs.glassUi) 16.dp else 20.dp)) {
                 OutlinedTextField(
-                    name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = fieldShape(),
+                    name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = fieldShape(), colors = fieldColors(),
                     suffix = { Text(".${fmt.ext}") },
                 )
                 Group("Format") {
-                    Chips(Fmt.entries.map { it to it.label }, fmt, { fmt = it }, enabled = { !it.single || singleFile })
+                    Chips(Fmt.entries.map { it to it.label }, fmt, { fmt = it }, enabled = { !it.single || singleFile }, cols = 4)
                     if (!singleFile) Text("GZ, BZ2 and XZ hold one file. Use TAR.GZ, TAR.BZ2 or TAR.XZ for several files or folders.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (fmt != Fmt.Tar && fmt != Fmt.Wim) Group("Compression") {
@@ -121,7 +133,7 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                     }
                 }
                 if (canSplit) Group("Split into parts") {
-                    Chips(listOf(0 to "Off", 100 to "100 MB", 700 to "700 MB", 1024 to "1 GB", 4000 to "4 GB"), split, { split = it })
+                    Chips(listOf(0 to "Off", 100 to "100 MB", 700 to "700 MB", 1024 to "1 GB", 4000 to "4 GB"), split, { split = it }, cols = 5)
                 }
                 if (hasMore) Column {
                     val summary = listOfNotNull(
@@ -137,9 +149,9 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                         Icon(if (more) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (more) "Hide" else "Show")
                     }
                     if (more) Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Group("Method") { Chips(methods, method, { method = it }) }
+                        Group("Method") { Chips(methods, method, { method = it }, cols = 3) }
                         if (fmt == Fmt.SevenZ) {
-                            if (method != "BZip2") Group("Dictionary size") { Chips(dicts, dict, { dict = it }) }
+                            if (method != "BZip2") Group("Dictionary size") { Chips(dicts, dict, { dict = it }, cols = 5) }
                             Row(Modifier.fillMaxWidth().clickable { solid = !solid }, verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Solid archive", style = MaterialTheme.typography.bodyLarge)
@@ -152,7 +164,7 @@ fun CreateDialog(defaultName: String, singleFile: Boolean, onCancel: () -> Unit,
                 }
                 if (canPw) Group("Password") {
                     OutlinedTextField(
-                        pw, { pw = it }, Modifier.fillMaxWidth(), placeholder = { Text("Optional") }, singleLine = true, shape = fieldShape(),
+                        pw, { pw = it }, Modifier.fillMaxWidth(), placeholder = { Text("Optional") }, singleLine = true, shape = fieldShape(), colors = fieldColors(),
                         visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton({ showPw = !showPw }) { Icon(if (showPw) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showPw) "Hide password" else "Show password") }
