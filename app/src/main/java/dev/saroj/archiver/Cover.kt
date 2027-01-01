@@ -12,7 +12,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -40,7 +40,7 @@ fun kindIcon(fi: FI): ImageVector = if (fi.isDir) Icons.Default.Folder else when
     Kind.Image -> Icons.Default.Image
     Kind.Pdf -> Icons.Default.PictureAsPdf
     Kind.Text -> Icons.Default.Description
-    Kind.Other -> Icons.Default.InsertDriveFile
+    Kind.Other -> Icons.AutoMirrored.Filled.InsertDriveFile
 }
 
 private const val PX = 128

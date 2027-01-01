@@ -1,3 +1,6 @@
+## 0.9.8 - 2027-01-02
+- Build cleanup: the generic file icon uses the current (auto-mirrored) icon. No visible change.
+
 ## 0.9.7 - 2027-01-02
 - File icons: APKs show their own app icon, audio files show their embedded cover art, and other files get a type icon (app, music, video, image, PDF, text, file). Works in both UIs, list and grid. Loaded only for visible rows, two at a time, and remembered while you scroll.
 
