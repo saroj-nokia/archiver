@@ -271,7 +271,7 @@ fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Bool
     Row(
         modifier.alpha(if (enabled) 1f else 0.4f).height(46.dp).defaultMinSize(minWidth = 96.dp).clip(shape)
             .background(if (primary) gAccent() else gChip(), shape).border(1.dp, gEdge(), shape)
-            .clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp),
+            .clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         Arrangement.Center, Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalContentColor provides if (primary) gOnAccent() else MaterialTheme.colorScheme.onSurface) {

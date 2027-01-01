@@ -1,3 +1,6 @@
+## 0.9.6 - 2027-01-01
+- Install dialog (glass): Cancel and the archive button no longer touch, "Install" no longer wraps onto two lines; "Open as archive" is now "As archive". Glass buttons are slightly narrower.
+
 ## 0.9.5 - 2026-01-01
 - Glass dialogs now use Android's own blur behind the dialog window (Compose 1.13), so every dialog is blurred, including ones shown outside the file list. If the system has blur switched off, the old page blur is used instead. The actions sheet and side drawer keep the page blur.
 

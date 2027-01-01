@@ -837,9 +837,9 @@ private fun Browser() {
                     }) { Text("Install") }
                 },
                 dismissButton = {
-                    Row {
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (Prefs.glassUi) 10.dp else 0.dp)) {
                         TextButton({ dlg = null }) { Text("Cancel") }
-                        TextButton({ dlg = null; viewer = View.Archive(d.f) }) { Text("Open as archive") }
+                        TextButton({ dlg = null; viewer = View.Archive(d.f) }) { Text("As archive") }
                     }
                 },
             )
