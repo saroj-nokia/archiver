@@ -276,6 +276,7 @@ private fun Browser() {
     var tick by remember { mutableIntStateOf(0) }
     var infos by remember { mutableStateOf(emptyList<FI>()) }
     val haze = rememberHazeState()
+    val crossBlur = crossWindowBlur() // dialogs get the system blur; the sheet and drawer still use the page blur
     var modeRaw by remember { mutableIntStateOf(0) } // glass bar: 0 browse, 1 recent, 2 archives
     val mode = if (Prefs.glassUi) modeRaw else 0
     var scanned by remember { mutableStateOf(emptyList<FI>()) }
@@ -544,7 +545,7 @@ private fun Browser() {
         }
     }
     Scaffold(
-        modifier = if (Prefs.glassUi && (dlg != null || drawer.targetValue == DrawerValue.Open)) Modifier.blur(16.dp) else Modifier, // static while a dialog is open, so drawn once
+        modifier = if (Prefs.glassUi && ((dlg != null && !crossBlur) || dlg is Dlg.Options || drawer.targetValue == DrawerValue.Open)) Modifier.blur(16.dp) else Modifier, // static while a dialog is open, so drawn once
         snackbarHost = { SnackbarHost(snack, Modifier.padding(bottom = if (Prefs.glassUi) 80.dp else 0.dp)) },
         topBar = {
             if (!Prefs.glassUi) TopAppBar(

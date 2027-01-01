@@ -1,3 +1,6 @@
+## 0.9.5 - 2026-01-01
+- Glass dialogs now use Android's own blur behind the dialog window (Compose 1.13), so every dialog is blurred, including ones shown outside the file list. If the system has blur switched off, the old page blur is used instead. The actions sheet and side drawer keep the page blur.
+
 ## 0.9.4 - 2026-12-31
 - Build cleanup: moved list rows to the new list item form and gathered the deprecated password/sheet calls in one place. No visible change.
 
