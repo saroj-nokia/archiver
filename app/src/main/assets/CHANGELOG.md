@@ -1,3 +1,6 @@
+## 0.9.7 - 2027-01-02
+- File icons: APKs show their own app icon, audio files show their embedded cover art, and other files get a type icon (app, music, video, image, PDF, text, file). Works in both UIs, list and grid. Loaded only for visible rows, two at a time, and remembered while you scroll.
+
 ## 0.9.6 - 2027-01-01
 - Install dialog (glass): Cancel and the archive button no longer touch, "Install" no longer wraps onto two lines; "Open as archive" is now "As archive". Glass buttons are slightly narrower.
 

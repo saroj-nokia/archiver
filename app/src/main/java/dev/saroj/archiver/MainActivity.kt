@@ -20,6 +20,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -979,8 +980,11 @@ private fun GlassRow(fi: FI, picked: Boolean, onClick: () -> Unit, onPick: () ->
             .combinedClickable(onClick = onClick, onLongClick = onPick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val cover = rememberCover(fi)
         if (!picked && (fi.kind == Kind.Image || fi.kind == Kind.Video)) {
             AsyncImage(fi.f, null, Modifier.size(40.dp).clip(tile), contentScale = ContentScale.Crop)
+        } else if (!picked && cover != null) {
+            Image(cover, null, Modifier.size(40.dp).clip(tile), contentScale = ContentScale.Crop)
         } else {
             val ink: Color
             val icon: ImageVector
@@ -988,7 +992,7 @@ private fun GlassRow(fi: FI, picked: Boolean, onClick: () -> Unit, onPick: () ->
             when {
                 fi.isDir -> { fill = Brush.verticalGradient(listOf(Color(0xFFFFD166), Color(0xFFF4A62A))); ink = Color(0xFF2A1A00); icon = Icons.Default.Folder }
                 fi.kind == Kind.Archive || fi.kind == Kind.Bundle -> { fill = Brush.verticalGradient(listOf(Color(0xFF8FB4FF), Color(0xFF5B8CF5))); ink = Color(0xFF08122B); icon = Icons.Default.FolderZip }
-                else -> { fill = SolidColor(gTile()); ink = MaterialTheme.colorScheme.onSurface; icon = Icons.Default.Description }
+                else -> { fill = SolidColor(gTile()); ink = MaterialTheme.colorScheme.onSurface; icon = kindIcon(fi) }
             }
             Box(Modifier.size(40.dp).background(fill, tile), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = ink) }
         }
@@ -1022,9 +1026,9 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
     val icon = when {
         picked -> Icons.Default.Check
         fi.isDir -> Icons.Default.Folder
-        fi.kind == Kind.Archive || fi.kind == Kind.Bundle -> Icons.Default.FolderZip
-        else -> Icons.Default.Description
+        else -> kindIcon(fi)
     }
+    val cover = if (picked) null else rememberCover(fi)
     val thumb = !picked && (fi.kind == Kind.Image || fi.kind == Kind.Video)
     val tint = if (fi.isDir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val bg = if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
@@ -1036,7 +1040,8 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
         ) {
             if (thumb) {
                 AsyncImage(f, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-            } else Icon(icon, null, Modifier.size(40.dp), tint)
+            } else if (cover != null) Image(cover, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+            else Icon(icon, null, Modifier.size(40.dp), tint)
             Text(
                 f.name, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelMedium,
@@ -1059,6 +1064,8 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
                         Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onPick),
                         contentScale = ContentScale.Crop,
                     )
+                } else if (cover != null) {
+                    Image(cover, null, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onPick), contentScale = ContentScale.Crop)
                 } else Icon(icon, null, Modifier.size(28.dp).clickable(onClick = onPick), tint)
             },
             supportingContent = {
