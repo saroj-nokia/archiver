@@ -1067,6 +1067,8 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
             modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onPick),
             colors = ListItemDefaults.colors(containerColor = bg),
             leadingContent = {
+                // one 40dp slot for every kind, so the names line up whether the row has a thumbnail or a glyph
+                Box(Modifier.size(40.dp), Alignment.Center) {
                 if (thumb) {
                     AsyncImage(
                         f, null,
@@ -1076,6 +1078,7 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
                 } else if (cover != null) {
                     Image(cover, null, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onPick), contentScale = ContentScale.Crop)
                 } else Icon(icon, null, Modifier.size(28.dp).clickable(onClick = onPick), tint)
+                }
             },
             supportingContent = {
                 Text(sub)

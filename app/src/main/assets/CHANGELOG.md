@@ -1,3 +1,6 @@
+## 0.9.12 - 2027-01-02
+- Fix (Classic): file names now line up in list view; folder and archive glyphs no longer sit further left than app icons and thumbnails.
+
 ## 0.9.11 - 2027-01-02
 - Fix (glass): the bottom tab bar labels were squeezed together and buttons, pills and rows lost their size and padding. Broken by 0.9.10.
 
