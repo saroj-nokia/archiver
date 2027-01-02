@@ -156,7 +156,7 @@ fun Modifier.glassClick(shape: Shape, enabled: Boolean = true, role: Role? = nul
     }
     val p by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow), label = "press")
     // scaleTo = 1 is highlight only, with no graphics layer: used for list rows
-    return (if (scaleTo < 1f) Modifier.graphicsLayer { val k = 1f - (1f - scaleTo) * p; scaleX = k; scaleY = k } else Modifier).clip(shape)
+    return (if (scaleTo < 1f) graphicsLayer { val k = 1f - (1f - scaleTo) * p; scaleX = k; scaleY = k } else this).clip(shape)
         .drawWithContent {
             drawContent()
             val a = p.coerceIn(0f, 1f) * 0.35f

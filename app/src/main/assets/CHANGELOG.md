@@ -1,3 +1,6 @@
+## 0.9.11 - 2027-01-02
+- Fix (glass): the bottom tab bar labels were squeezed together and buttons, pills and rows lost their size and padding. Broken by 0.9.10.
+
 ## 0.9.10 - 2027-01-02
 - Glass: the header now also shrinks in grid view and gets shorter as you scroll, so the list gains room; file rows light up under your finger when pressed.
 
