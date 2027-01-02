@@ -1,3 +1,8 @@
+## 0.9.7 - 2027-01-01
+- File list: APK files now show their own app icon, and music files show their cover art when they have one. Images and videos keep their thumbnails.
+- Every kind of file has its own icon and colour tile (APK, music, video, image, PDF, text, firmware images, other files). In the glass look the tiles are soft gradients; in the normal look they follow your wallpaper colours. The same icon shows while a picture is loading or if the file has none.
+- Pictures are loaded only for the rows on screen, in the background, and remembered while you scroll.
+
 ## 0.9.6 - 2027-01-01
 - Install dialog (glass): Cancel and the archive button no longer touch, "Install" no longer wraps onto two lines; "Open as archive" is now "As archive". Glass buttons are slightly narrower.
 

@@ -6,8 +6,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
-import coil3.compose.AsyncImage
-import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -158,6 +156,7 @@ class MainActivity : ComponentActivity() {
         Prefs.init(applicationContext)
         SevenZ.init(applicationContext)
         Payload.init(applicationContext)
+        installArt()
         // Leftovers from the last run (a downloaded update, previews, staging) are never needed again; clear them once, off the main thread.
         Thread { listOf("update", "preview", "stage").forEach { File(cacheDir, it).rmTree() } }.start()
         if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -973,25 +972,12 @@ private fun GlassRow(fi: FI, picked: Boolean, onClick: () -> Unit, onPick: () ->
         val date = dateFmt.format(Date(fi.time))
         if (fi.isDir) date else "${Formatter.formatShortFileSize(ctx, fi.size)} \u00b7 $date"
     }
-    val tile = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().height(61.dp).background(if (picked) gAccent().copy(0.22f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onPick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (!picked && (fi.kind == Kind.Image || fi.kind == Kind.Video)) {
-            AsyncImage(fi.f, null, Modifier.size(40.dp).clip(tile), contentScale = ContentScale.Crop)
-        } else {
-            val ink: Color
-            val icon: ImageVector
-            val fill: Brush
-            when {
-                fi.isDir -> { fill = Brush.verticalGradient(listOf(Color(0xFFFFD166), Color(0xFFF4A62A))); ink = Color(0xFF2A1A00); icon = Icons.Default.Folder }
-                fi.kind == Kind.Archive || fi.kind == Kind.Bundle -> { fill = Brush.verticalGradient(listOf(Color(0xFF8FB4FF), Color(0xFF5B8CF5))); ink = Color(0xFF08122B); icon = Icons.Default.FolderZip }
-                else -> { fill = SolidColor(gTile()); ink = MaterialTheme.colorScheme.onSurface; icon = Icons.Default.Description }
-            }
-            Box(Modifier.size(40.dp).background(fill, tile), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = ink) }
-        }
+        RowArt(fi, picked, true, 40.dp)
         Column(Modifier.weight(1f)) {
             Text(fi.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, fontSize = 13.sp, color = gSub(), maxLines = 1)
@@ -1019,14 +1005,6 @@ private fun OptionRow(text: String, onClick: () -> Unit) {
 @Composable
 private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, onPick: () -> Unit) {
     val f = fi.f
-    val icon = when {
-        picked -> Icons.Default.Check
-        fi.isDir -> Icons.Default.Folder
-        fi.kind == Kind.Archive || fi.kind == Kind.Bundle -> Icons.Default.FolderZip
-        else -> Icons.Default.Description
-    }
-    val thumb = !picked && (fi.kind == Kind.Image || fi.kind == Kind.Video)
-    val tint = if (fi.isDir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     val bg = if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     if (grid) {
         Column(
@@ -1034,9 +1012,7 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
                 .combinedClickable(onClick = onClick, onLongClick = onPick).padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (thumb) {
-                AsyncImage(f, null, Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-            } else Icon(icon, null, Modifier.size(40.dp), tint)
+            RowArt(fi, picked, false, 56.dp, Modifier.padding(bottom = 4.dp))
             Text(
                 f.name, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelMedium,
@@ -1052,15 +1028,7 @@ private fun Entry(fi: FI, picked: Boolean, grid: Boolean, onClick: () -> Unit, o
         ListItem(
             modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onPick),
             colors = ListItemDefaults.colors(containerColor = bg),
-            leadingContent = {
-                if (thumb) {
-                    AsyncImage(
-                        f, null,
-                        Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onPick),
-                        contentScale = ContentScale.Crop,
-                    )
-                } else Icon(icon, null, Modifier.size(28.dp).clickable(onClick = onPick), tint)
-            },
+            leadingContent = { RowArt(fi, picked, false, 40.dp, onPick = onPick) },
             supportingContent = {
                 Text(sub)
             },
