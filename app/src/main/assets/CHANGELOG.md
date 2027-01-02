@@ -1,3 +1,6 @@
+## 0.9.9 - 2027-01-02
+- Glass motion: the tab bar capsule slides to the chosen tab with a springy stretch and the icon pops; buttons, pills, the + button and dialog buttons spring down when pressed with a soft highlight under your finger; dialogs spring in; the big title shrinks and the small line above it fades as you scroll the list.
+
 ## 0.9.8 - 2027-01-02
 - Build cleanup: the generic file icon uses the current (auto-mirrored) icon. No visible change.
 

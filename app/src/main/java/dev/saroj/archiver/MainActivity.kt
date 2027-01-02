@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -598,6 +599,7 @@ private fun Browser() {
         floatingActionButton = { if (!Prefs.glassUi) fab() },
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
+        val listState = rememberLazyListState()
         Column(Modifier.fillMaxSize()) {
             if (Prefs.glassUi) {
                 val title = when {
@@ -607,7 +609,7 @@ private fun Browser() {
                     dir == vroot -> vname
                     else -> dir.name
                 }
-                GlassHeader(vname, title) {
+                GlassHeader(vname, title, collapse = { if (grid) 0f else if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 1f) }) {
                     if (sel.isNotEmpty()) GlassIconButton(Icons.Default.Close, "Clear selection") { sel = emptySet() }
                     else if (query == null) GlassIconButton(Icons.Default.Search, "Search") { query = "" }
                     Box {
@@ -679,7 +681,7 @@ private fun Browser() {
                     items(shown, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             } else {
-                LazyColumn(Modifier.hazeSource(haze), contentPadding = PaddingValues(bottom = tail)) {
+                LazyColumn(Modifier.hazeSource(haze), listState, contentPadding = PaddingValues(bottom = tail)) {
                     itemsIndexed(shown, key = { _, x -> x.f.path }) { i, fi ->
                         val open = { onOpen(fi.f) }
                         val pick = { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }
