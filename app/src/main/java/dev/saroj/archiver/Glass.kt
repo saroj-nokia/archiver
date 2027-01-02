@@ -257,7 +257,7 @@ fun GlassSegmented(options: List<Pair<Int, String>>, value: Int, onPick: (Int) -
 fun GlassPill(label: String, selected: Boolean, enabled: Boolean = true, modifier: Modifier = Modifier, grid: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
-        modifier.alpha(if (enabled) 1f else 0.4f).glassClick(shape, enabled, Role.RadioButton, 0.95f, onClick)
+        modifier.alpha(if (enabled) 1f else 0.4f).glassClick(shape, enabled, Role.RadioButton, 0.95f, onClick = onClick)
             .background(if (selected) gAccent() else Color.White.copy(if (darkTheme) 0.10f else 0.7f), shape)
             .then(if (selected) Modifier else Modifier.border(1.dp, if (darkTheme) Color.White.copy(0.22f) else Color(0xFF0B1220).copy(0.12f), shape))
             .padding(horizontal = if (grid) 4.dp else 16.dp, vertical = 8.dp),
