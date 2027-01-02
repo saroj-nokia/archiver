@@ -2,12 +2,19 @@
 
 Material 3 file manager and archive tool for Android 12+ (min SDK 31, target 36).
 
-- Browse (list/grid, tabs, favorites, SD card/USB), search, sort, copy/move/rename/delete
+- Browse (list/grid, tabs, favorites, SD card/USB), search, sort, copy/move/rename/delete; Recent and Archives views list the newest files and archives on a volume
+- File icons: APKs show their app icon, audio files their cover art, images and videos a thumbnail, other files a type icon
 - Open archives like folders; extract, test, add and delete entries (7z, ZIP, TAR); RAR and others are read-only
 - Create 7z, ZIP and TAR with level, password and split volumes; open `.001` split sets and multi-part RAR
-- Text editor, image, video and audio viewers, APK and split-APK installer
+- Extract Android OTA `payload.bin` (full and incremental) with a built-in payload dumper
+- Text editor, image, video, audio and PDF viewers, APK and split-APK installer
 - Root and Shizuku browser for Android/data and system folders
+- Progress notifications for long jobs
+- Signed in-app updates from GitHub releases, with optional (experimental) delta patches
+- Two looks: Classic Material 3 (default) and an experimental Glass style (Settings > Style) with translucent panels, a floating tab bar, blurred dialogs and small spring animations. Glass is drawn without live blur by default to stay light on weak GPUs; an optional "Live blur (heavy)" switch blurs the tab bar over the list
 - CI builds debug and release APKs and checks 16KB page alignment of native libraries
+
+Built with Kotlin, Jetpack Compose and Material 3 (Compose 1.13), AGP 9.5, Gradle 9.6. Android 12+ is required; blur behind dialogs needs a system that has window blur switched on.
 
 RAR archives can be read but not created: the UnRAR licence forbids building a RAR-compatible archiver.
 

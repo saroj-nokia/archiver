@@ -32,6 +32,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -140,7 +142,7 @@ fun GlassDivider(start: androidx.compose.ui.unit.Dp = 16.dp) {
 
 /** Glass press: springs down a little and a soft highlight blooms under the finger. Goes first in the chain, it replaces the ripple. */
 @Composable
-fun Modifier.glassClick(shape: Shape, enabled: Boolean = true, role: Role? = null, scaleTo: Float = 0.94f, onClick: () -> Unit): Modifier {
+fun Modifier.glassClick(shape: Shape, enabled: Boolean = true, role: Role? = null, scaleTo: Float = 0.94f, onLongClick: (() -> Unit)? = null, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     var pressed by remember { mutableStateOf(false) }
     var at by remember { mutableStateOf(Offset.Zero) }
@@ -153,13 +155,14 @@ fun Modifier.glassClick(shape: Shape, enabled: Boolean = true, role: Role? = nul
         }
     }
     val p by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow), label = "press")
-    return graphicsLayer { val k = 1f - (1f - scaleTo) * p; scaleX = k; scaleY = k }.clip(shape)
+    // scaleTo = 1 is highlight only, with no graphics layer: used for list rows
+    return (if (scaleTo < 1f) Modifier.graphicsLayer { val k = 1f - (1f - scaleTo) * p; scaleX = k; scaleY = k } else Modifier).clip(shape)
         .drawWithContent {
             drawContent()
             val a = p.coerceIn(0f, 1f) * 0.35f
             if (a > 0f) drawRect(Brush.radialGradient(listOf(Color.White.copy(a), Color.Transparent), at, size.maxDimension * 0.6f))
         }
-        .clickable(interactionSource = src, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .combinedClickable(interactionSource = src, indication = null, enabled = enabled, role = role, onLongClick = onLongClick, onClick = onClick)
 }
 
 /** Floating pill: Browse, Recent, Archives, Settings. The selected tab gets a lighter capsule. */
@@ -213,7 +216,15 @@ fun GlassFab(icon: ImageVector, desc: String, onClick: () -> Unit) {
 /** Large title with a small line above it and round buttons on the right. */
 @Composable
 fun GlassHeader(subtitle: String?, title: String, back: (() -> Unit)? = null, collapse: () -> Float = { 0f }, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(
+        // the header gets shorter as it collapses, anchored at the bottom so the list moves up under it
+        Modifier.layout { m, c ->
+            val pl = m.measure(c)
+            val h = (pl.height * (1f - 0.3f * collapse())).toInt()
+            layout(pl.width, h) { pl.place(0, h - pl.height) }
+        }.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
         if (back != null) Box(Modifier.padding(end = 12.dp, bottom = 4.dp)) { GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", back) }
         Column(Modifier.weight(1f)) {
             if (subtitle != null) Text(subtitle, Modifier.graphicsLayer { alpha = 1f - collapse() }, color = gSub(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

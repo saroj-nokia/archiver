@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -600,6 +602,7 @@ private fun Browser() {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
         val listState = rememberLazyListState()
+        val gridState = rememberLazyGridState()
         Column(Modifier.fillMaxSize()) {
             if (Prefs.glassUi) {
                 val title = when {
@@ -609,7 +612,11 @@ private fun Browser() {
                     dir == vroot -> vname
                     else -> dir.name
                 }
-                GlassHeader(vname, title, collapse = { if (grid) 0f else if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 1f) }) {
+                GlassHeader(vname, title, collapse = {
+                    val i = if (grid) gridState.firstVisibleItemIndex else listState.firstVisibleItemIndex
+                    val o = if (grid) gridState.firstVisibleItemScrollOffset else listState.firstVisibleItemScrollOffset
+                    if (i > 0) 1f else (o / 160f).coerceIn(0f, 1f)
+                }) {
                     if (sel.isNotEmpty()) GlassIconButton(Icons.Default.Close, "Clear selection") { sel = emptySet() }
                     else if (query == null) GlassIconButton(Icons.Default.Search, "Search") { query = "" }
                     Box {
@@ -677,7 +684,7 @@ private fun Browser() {
             val tail = if (g) 108.dp else 0.dp // room for the floating bar
             Box(panel) {
             if (grid) {
-                LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.hazeSource(haze), contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + tail)) {
+                LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.hazeSource(haze), gridState, contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 8.dp + tail)) {
                     items(shown, key = { it.f.path }) { fi -> Entry(fi, fi.f in sel, true, { onOpen(fi.f) }, { if (sel.isEmpty()) dlg = Dlg.Options(listOf(fi.f)) else toggle(fi.f) }) }
                 }
             } else {
@@ -979,7 +986,7 @@ private fun GlassRow(fi: FI, picked: Boolean, onClick: () -> Unit, onPick: () ->
     val tile = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().height(61.dp).background(if (picked) gAccent().copy(0.22f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onPick).padding(horizontal = 16.dp),
+            .glassClick(RectangleShape, scaleTo = 1f, onLongClick = onPick, onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val cover = rememberCover(fi)
